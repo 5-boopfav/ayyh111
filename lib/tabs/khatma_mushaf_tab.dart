@@ -1,145 +1,15 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:page_flip/page_flip.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/app_data.dart';
 import '../main.dart';
-
-class _SurahInfo {
-  final int number;
-  final String name;
-  final int startPage;
-  final int versesCount;
-
-  const _SurahInfo({
-    required this.number,
-    required this.name,
-    required this.startPage,
-    required this.versesCount,
-  });
-}
-
-const List<_SurahInfo> _kQuranSurahs = <_SurahInfo>[
-  _SurahInfo(number: 1, name: 'الفاتحة', startPage: 1, versesCount: 7),
-  _SurahInfo(number: 2, name: 'البقرة', startPage: 2, versesCount: 286),
-  _SurahInfo(number: 3, name: 'آل عمران', startPage: 50, versesCount: 200),
-  _SurahInfo(number: 4, name: 'النساء', startPage: 77, versesCount: 176),
-  _SurahInfo(number: 5, name: 'المائدة', startPage: 106, versesCount: 120),
-  _SurahInfo(number: 6, name: 'الأنعام', startPage: 128, versesCount: 165),
-  _SurahInfo(number: 7, name: 'الأعراف', startPage: 151, versesCount: 206),
-  _SurahInfo(number: 8, name: 'الأنفال', startPage: 177, versesCount: 75),
-  _SurahInfo(number: 9, name: 'التوبة', startPage: 187, versesCount: 129),
-  _SurahInfo(number: 10, name: 'يونس', startPage: 208, versesCount: 109),
-  _SurahInfo(number: 11, name: 'هود', startPage: 221, versesCount: 123),
-  _SurahInfo(number: 12, name: 'يوسف', startPage: 235, versesCount: 111),
-  _SurahInfo(number: 13, name: 'الرعد', startPage: 249, versesCount: 43),
-  _SurahInfo(number: 14, name: 'إبراهيم', startPage: 255, versesCount: 52),
-  _SurahInfo(number: 15, name: 'الحجر', startPage: 262, versesCount: 99),
-  _SurahInfo(number: 16, name: 'النحل', startPage: 267, versesCount: 128),
-  _SurahInfo(number: 17, name: 'الإسراء', startPage: 282, versesCount: 111),
-  _SurahInfo(number: 18, name: 'الكهف', startPage: 293, versesCount: 110),
-  _SurahInfo(number: 19, name: 'مريم', startPage: 305, versesCount: 98),
-  _SurahInfo(number: 20, name: 'طه', startPage: 312, versesCount: 135),
-  _SurahInfo(number: 21, name: 'الأنبياء', startPage: 322, versesCount: 112),
-  _SurahInfo(number: 22, name: 'الحج', startPage: 332, versesCount: 78),
-  _SurahInfo(number: 23, name: 'المؤمنون', startPage: 342, versesCount: 118),
-  _SurahInfo(number: 24, name: 'النور', startPage: 350, versesCount: 64),
-  _SurahInfo(number: 25, name: 'الفرقان', startPage: 359, versesCount: 77),
-  _SurahInfo(number: 26, name: 'الشعراء', startPage: 367, versesCount: 227),
-  _SurahInfo(number: 27, name: 'النمل', startPage: 377, versesCount: 93),
-  _SurahInfo(number: 28, name: 'القصص', startPage: 385, versesCount: 88),
-  _SurahInfo(number: 29, name: 'العنكبوت', startPage: 396, versesCount: 69),
-  _SurahInfo(number: 30, name: 'الروم', startPage: 404, versesCount: 60),
-  _SurahInfo(number: 31, name: 'لقمان', startPage: 411, versesCount: 34),
-  _SurahInfo(number: 32, name: 'السجدة', startPage: 415, versesCount: 30),
-  _SurahInfo(number: 33, name: 'الأحزاب', startPage: 418, versesCount: 73),
-  _SurahInfo(number: 34, name: 'سبأ', startPage: 428, versesCount: 54),
-  _SurahInfo(number: 35, name: 'فاطر', startPage: 434, versesCount: 45),
-  _SurahInfo(number: 36, name: 'يس', startPage: 440, versesCount: 83),
-  _SurahInfo(number: 37, name: 'الصافات', startPage: 446, versesCount: 182),
-  _SurahInfo(number: 38, name: 'ص', startPage: 453, versesCount: 88),
-  _SurahInfo(number: 39, name: 'الزمر', startPage: 458, versesCount: 75),
-  _SurahInfo(number: 40, name: 'غافر', startPage: 467, versesCount: 85),
-  _SurahInfo(number: 41, name: 'فصلت', startPage: 477, versesCount: 54),
-  _SurahInfo(number: 42, name: 'الشورى', startPage: 483, versesCount: 53),
-  _SurahInfo(number: 43, name: 'الزخرف', startPage: 489, versesCount: 89),
-  _SurahInfo(number: 44, name: 'الدخان', startPage: 496, versesCount: 59),
-  _SurahInfo(number: 45, name: 'الجاثية', startPage: 499, versesCount: 37),
-  _SurahInfo(number: 46, name: 'الأحقاف', startPage: 502, versesCount: 35),
-  _SurahInfo(number: 47, name: 'محمد', startPage: 507, versesCount: 38),
-  _SurahInfo(number: 48, name: 'الفتح', startPage: 511, versesCount: 29),
-  _SurahInfo(number: 49, name: 'الحجرات', startPage: 515, versesCount: 18),
-  _SurahInfo(number: 50, name: 'ق', startPage: 518, versesCount: 45),
-  _SurahInfo(number: 51, name: 'الذاريات', startPage: 520, versesCount: 60),
-  _SurahInfo(number: 52, name: 'الطور', startPage: 523, versesCount: 49),
-  _SurahInfo(number: 53, name: 'النجم', startPage: 526, versesCount: 62),
-  _SurahInfo(number: 54, name: 'القمر', startPage: 528, versesCount: 55),
-  _SurahInfo(number: 55, name: 'الرحمن', startPage: 531, versesCount: 78),
-  _SurahInfo(number: 56, name: 'الواقعة', startPage: 534, versesCount: 96),
-  _SurahInfo(number: 57, name: 'الحديد', startPage: 537, versesCount: 29),
-  _SurahInfo(number: 58, name: 'المجادلة', startPage: 542, versesCount: 22),
-  _SurahInfo(number: 59, name: 'الحشر', startPage: 545, versesCount: 24),
-  _SurahInfo(number: 60, name: 'الممتحنة', startPage: 549, versesCount: 13),
-  _SurahInfo(number: 61, name: 'الصف', startPage: 551, versesCount: 14),
-  _SurahInfo(number: 62, name: 'الجمعة', startPage: 553, versesCount: 11),
-  _SurahInfo(number: 63, name: 'المنافقون', startPage: 554, versesCount: 11),
-  _SurahInfo(number: 64, name: 'التغابن', startPage: 556, versesCount: 18),
-  _SurahInfo(number: 65, name: 'الطلاق', startPage: 558, versesCount: 12),
-  _SurahInfo(number: 66, name: 'التحريم', startPage: 560, versesCount: 12),
-  _SurahInfo(number: 67, name: 'الملك', startPage: 562, versesCount: 30),
-  _SurahInfo(number: 68, name: 'القلم', startPage: 564, versesCount: 52),
-  _SurahInfo(number: 69, name: 'الحاقة', startPage: 566, versesCount: 52),
-  _SurahInfo(number: 70, name: 'المعارج', startPage: 568, versesCount: 44),
-  _SurahInfo(number: 71, name: 'نوح', startPage: 570, versesCount: 28),
-  _SurahInfo(number: 72, name: 'الجن', startPage: 572, versesCount: 28),
-  _SurahInfo(number: 73, name: 'المزمل', startPage: 574, versesCount: 20),
-  _SurahInfo(number: 74, name: 'المدثر', startPage: 575, versesCount: 56),
-  _SurahInfo(number: 75, name: 'القيامة', startPage: 577, versesCount: 40),
-  _SurahInfo(number: 76, name: 'الإنسان', startPage: 578, versesCount: 31),
-  _SurahInfo(number: 77, name: 'المرسلات', startPage: 580, versesCount: 50),
-  _SurahInfo(number: 78, name: 'النبأ', startPage: 582, versesCount: 40),
-  _SurahInfo(number: 79, name: 'النازعات', startPage: 583, versesCount: 46),
-  _SurahInfo(number: 80, name: 'عبس', startPage: 585, versesCount: 42),
-  _SurahInfo(number: 81, name: 'التكوير', startPage: 586, versesCount: 29),
-  _SurahInfo(number: 82, name: 'الانفطار', startPage: 587, versesCount: 19),
-  _SurahInfo(number: 83, name: 'المطففين', startPage: 587, versesCount: 36),
-  _SurahInfo(number: 84, name: 'الانشقاق', startPage: 589, versesCount: 25),
-  _SurahInfo(number: 85, name: 'البروج', startPage: 590, versesCount: 22),
-  _SurahInfo(number: 86, name: 'الطارق', startPage: 591, versesCount: 17),
-  _SurahInfo(number: 87, name: 'الأعلى', startPage: 591, versesCount: 19),
-  _SurahInfo(number: 88, name: 'الغاشية', startPage: 592, versesCount: 26),
-  _SurahInfo(number: 89, name: 'الفجر', startPage: 593, versesCount: 30),
-  _SurahInfo(number: 90, name: 'البلد', startPage: 594, versesCount: 20),
-  _SurahInfo(number: 91, name: 'الشمس', startPage: 595, versesCount: 15),
-  _SurahInfo(number: 92, name: 'الليل', startPage: 595, versesCount: 21),
-  _SurahInfo(number: 93, name: 'الضحى', startPage: 596, versesCount: 11),
-  _SurahInfo(number: 94, name: 'الشرح', startPage: 596, versesCount: 8),
-  _SurahInfo(number: 95, name: 'التين', startPage: 597, versesCount: 8),
-  _SurahInfo(number: 96, name: 'العلق', startPage: 597, versesCount: 19),
-  _SurahInfo(number: 97, name: 'القدر', startPage: 598, versesCount: 5),
-  _SurahInfo(number: 98, name: 'البينة', startPage: 598, versesCount: 8),
-  _SurahInfo(number: 99, name: 'الزلزلة', startPage: 599, versesCount: 8),
-  _SurahInfo(number: 100, name: 'العاديات', startPage: 599, versesCount: 11),
-  _SurahInfo(number: 101, name: 'القارعة', startPage: 600, versesCount: 11),
-  _SurahInfo(number: 102, name: 'التكاثر', startPage: 600, versesCount: 8),
-  _SurahInfo(number: 103, name: 'العصر', startPage: 601, versesCount: 3),
-  _SurahInfo(number: 104, name: 'الهمزة', startPage: 601, versesCount: 9),
-  _SurahInfo(number: 105, name: 'الفيل', startPage: 601, versesCount: 5),
-  _SurahInfo(number: 106, name: 'قريش', startPage: 602, versesCount: 4),
-  _SurahInfo(number: 107, name: 'الماعون', startPage: 602, versesCount: 7),
-  _SurahInfo(number: 108, name: 'الكوثر', startPage: 602, versesCount: 3),
-  _SurahInfo(number: 109, name: 'الكافرون', startPage: 603, versesCount: 6),
-  _SurahInfo(number: 110, name: 'النصر', startPage: 603, versesCount: 3),
-  _SurahInfo(number: 111, name: 'المسد', startPage: 603, versesCount: 5),
-  _SurahInfo(number: 112, name: 'الإخلاص', startPage: 604, versesCount: 4),
-  _SurahInfo(number: 113, name: 'الفلق', startPage: 604, versesCount: 5),
-  _SurahInfo(number: 114, name: 'الناس', startPage: 604, versesCount: 6),
-];
-
-const List<int> _kJuzStartPages = <int>[
-  1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
-  201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
-  402, 422, 442, 462, 482, 502, 522, 542, 562, 582,
-];
+import '../models/page_theme_palette.dart';
+import '../widgets/mushaf_sheet.dart';
 
 class KhatmaMushafTab extends StatefulWidget {
   final bool soundEnabled;
@@ -163,27 +33,82 @@ class KhatmaMushafTab extends StatefulWidget {
 }
 
 class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
-  static const int _totalPages = 604;
+  static const int totalPages = 604;
 
-  late final PageController _pageController;
+  // «نقطة التاج»: تفعيل سحب الرجوع باليد بانسيابية التقدم
+  static const bool kCrownPointEnabled = true;
+
+  static const Color _softBookmarkRed = Color(0xFFC94A4A);
+  static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
+  static const Color _softBookmarkRedDark = Color(0xFF9E3434);
+
+  GlobalKey<PageFlipWidgetState> _portraitFlipKey =
+      GlobalKey<PageFlipWidgetState>();
+  GlobalKey<PageFlipWidgetState> _landscapeSpreadFlipKey =
+      GlobalKey<PageFlipWidgetState>();
+
   int _currentPage = 1;
-  int _dailyGoal = 20;
-  int _readToday = 0;
   int? _bookmarkedPage;
-  bool _showControls = true;
-  bool _wirdCompletedNotified = false;
+  int? _secondaryBookmarkPage;
+  double _ribbonDropRatio = 0.34;
+  int _dailyWirdGoalPages = 20;
+  int _wirdReadToday = 0;
+  String _lastWirdDate = '';
+  double _pageScale = 1.0;
+
+  String _selectedThemeId = 'mushaf_blue';
+  double _themeHue = 196.0;
+  double _themeShade = 0.08;
+  bool _showBottomBar = false;
+
+  Offset? _pointerDownPos;
+  bool _movedDuringTouch = false;
+  Orientation? _lastOrientation;
+
+  late final List<int> _allPageNumbers =
+      List<int>.generate(totalPages, (index) => index + 1);
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: 0);
     _loadState();
   }
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
+  Future<void> _loadState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final today = _todayKey();
+    final savedDate = prefs.getString('last_wird_date') ?? today;
+    final savedWird =
+        savedDate == today ? (prefs.getInt('wird_read_today') ?? 0) : 0;
+
+    if (!mounted) return;
+    setState(() {
+      _currentPage = (prefs.getInt('current_page') ?? 1).clamp(1, totalPages);
+      _bookmarkedPage = prefs.getInt('bookmarked_page');
+      _secondaryBookmarkPage = prefs.getInt('secondary_bookmark_page');
+      _ribbonDropRatio =
+          (prefs.getDouble('ribbon_drop_ratio') ?? 0.34).clamp(0.14, 0.78);
+      _pageScale = (prefs.getDouble('page_scale') ?? 1.0).clamp(0.9, 1.25);
+      _dailyWirdGoalPages = prefs.getInt('daily_wird_goal') ?? 20;
+      _selectedThemeId = prefs.getString('theme_preset_id') ?? 'mushaf_blue';
+      _themeHue = (prefs.getDouble('theme_hue') ?? 196.0).clamp(0.0, 360.0);
+      _themeShade = (prefs.getDouble('theme_shade') ?? 0.08).clamp(0.0, 1.0);
+      _showBottomBar = prefs.getBool('show_bottom_bar') ?? false;
+      _lastWirdDate = today;
+      _wirdReadToday = savedWird;
+      _portraitFlipKey = GlobalKey<PageFlipWidgetState>();
+      _landscapeSpreadFlipKey = GlobalKey<PageFlipWidgetState>();
+    });
+    _notifyParent();
+  }
+
+  void _notifyParent() {
+    widget.onProgressChanged?.call(
+      _currentPage,
+      _wirdReadToday,
+      _dailyWirdGoalPages,
+      _showBottomBar,
+    );
   }
 
   String _todayKey() {
@@ -191,792 +116,171 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _loadState() async {
+  Future<void> _saveState() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedPage = (prefs.getInt('current_page') ?? 1).clamp(1, _totalPages);
-    final savedGoal = (prefs.getInt('daily_wird_goal') ?? 20).clamp(1, 604);
-    final savedDate = prefs.getString('wird_date') ?? '';
-    final savedRead =
-        savedDate == _todayKey() ? (prefs.getInt('wird_read_today') ?? 0) : 0;
-    final savedBookmark = prefs.getInt('bookmarked_page');
-    final savedControls = prefs.getBool('show_bottom_bar') ?? true;
-
-    if (!mounted) return;
-    setState(() {
-      _currentPage = savedPage;
-      _dailyGoal = savedGoal;
-      _readToday = savedRead;
-      _bookmarkedPage = savedBookmark;
-      _showControls = savedControls;
-      _wirdCompletedNotified = _readToday >= _dailyGoal;
-    });
-
-    if (_pageController.hasClients) {
-      _pageController.jumpToPage(savedPage - 1);
+    await prefs.setInt('current_page', _currentPage);
+    if (_bookmarkedPage != null) {
+      await prefs.setInt('bookmarked_page', _bookmarkedPage!);
+    } else {
+      await prefs.remove('bookmarked_page');
     }
-
+    if (_secondaryBookmarkPage != null) {
+      await prefs.setInt('secondary_bookmark_page', _secondaryBookmarkPage!);
+    } else {
+      await prefs.remove('secondary_bookmark_page');
+    }
+    await prefs.setDouble('ribbon_drop_ratio', _ribbonDropRatio);
+    await prefs.setDouble('page_scale', _pageScale);
+    await prefs.setInt('daily_wird_goal', _dailyWirdGoalPages);
+    await prefs.setString('theme_preset_id', _selectedThemeId);
+    await prefs.setDouble('theme_hue', _themeHue);
+    await prefs.setDouble('theme_shade', _themeShade);
+    await prefs.setBool('show_bottom_bar', _showBottomBar);
+    await prefs.setString('last_wird_date', _lastWirdDate);
+    await prefs.setInt('wird_read_today', _wirdReadToday);
     _notifyParent();
   }
 
-  void _notifyParent() {
-    widget.onProgressChanged?.call(
-      _currentPage,
-      _readToday,
-      _dailyGoal,
-      _showControls,
-    );
-  }
-
-  void _triggerTapFeedback({bool completed = false}) {
-    SubtleAudioEffects.playTap(
-      enabled: widget.soundEnabled,
-      completed: completed,
-    );
-    if (widget.vibrationEnabled) {
-      if (completed) {
-        HapticFeedback.mediumImpact();
-      } else {
-        HapticFeedback.selectionClick();
-      }
+  void _advanceWirdOnce() {
+    final today = _todayKey();
+    if (_lastWirdDate != today) {
+      _lastWirdDate = today;
+      _wirdReadToday = 0;
+    }
+    if (_wirdReadToday < _dailyWirdGoalPages) {
+      _wirdReadToday++;
     }
   }
 
-  void _triggerPageTurnFeedback() {
+  void _onPageChanged(int newPage) {
+    final int clamped = newPage.clamp(1, totalPages);
+    if (clamped == _currentPage) return;
+    setState(() {
+      if (clamped > _currentPage) {
+        _advanceWirdOnce();
+      }
+      _currentPage = clamped;
+    });
+    _saveState();
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
     if (widget.vibrationEnabled) {
       HapticFeedback.lightImpact();
     }
   }
 
-  Future<void> _persistProgress() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('current_page', _currentPage);
-    await prefs.setInt('daily_wird_goal', _dailyGoal);
-    await prefs.setString('wird_date', _todayKey());
-    await prefs.setInt('wird_read_today', _readToday);
-    await prefs.setBool('show_bottom_bar', _showControls);
-    if (_bookmarkedPage != null) {
-      await prefs.setInt('bookmarked_page', _bookmarkedPage!);
-    } else {
-      await prefs.remove('bookmarked_page');
-    }
+  void _jumpToPage(int page) {
+    final int clamped = page.clamp(1, totalPages);
+    setState(() {
+      _currentPage = clamped;
+      _portraitFlipKey = GlobalKey<PageFlipWidgetState>();
+      _landscapeSpreadFlipKey = GlobalKey<PageFlipWidgetState>();
+    });
+    _saveState();
+    SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
   }
 
-  Future<void> _onPageChanged(int index) async {
-    final int newPage = (index + 1).clamp(1, _totalPages);
-    final int delta = newPage > _currentPage ? (newPage - _currentPage) : 0;
-
-    _triggerPageTurnFeedback();
-
-    bool justCompletedWird = false;
+  void _toggleBookmark() {
     setState(() {
-      _currentPage = newPage;
-      if (delta > 0) {
-        _readToday = (_readToday + delta).clamp(0, _totalPages);
-        if (_readToday >= _dailyGoal && !_wirdCompletedNotified) {
-          _wirdCompletedNotified = true;
-          justCompletedWird = true;
-        }
+      _bookmarkedPage = _bookmarkedPage == _currentPage ? null : _currentPage;
+    });
+    _saveState();
+    if (widget.vibrationEnabled) HapticFeedback.selectionClick();
+    SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
+  }
+
+  void _toggleSecondaryBookmark() {
+    setState(() {
+      _secondaryBookmarkPage =
+          _secondaryBookmarkPage == _currentPage ? null : _currentPage;
+    });
+    _saveState();
+    if (widget.vibrationEnabled) HapticFeedback.selectionClick();
+    SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
+  }
+
+  void _onPointerDown(PointerDownEvent e) {
+    _pointerDownPos = e.localPosition;
+    _movedDuringTouch = false;
+  }
+
+  void _onPointerMove(PointerMoveEvent e) {
+    final start = _pointerDownPos;
+    if (start == null) return;
+    if ((e.localPosition - start).distance > 12.0) {
+      _movedDuringTouch = true;
+      if (_showBottomBar) {
+        setState(() => _showBottomBar = false);
+        _saveState();
       }
-    });
-
-    if (justCompletedWird) {
-      _triggerTapFeedback(completed: true);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('ما شاء الله! أتممت وردك اليومي ($_dailyGoal صفحات)'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-
-    await _persistProgress();
-    _notifyParent();
-  }
-
-  Future<void> _goToPage(int page) async {
-    final int target = page.clamp(1, _totalPages);
-    _triggerTapFeedback();
-    setState(() {
-      _currentPage = target;
-    });
-    if (_pageController.hasClients) {
-      _pageController.jumpToPage(target - 1);
-    }
-    await _persistProgress();
-    _notifyParent();
-  }
-
-  Future<void> _toggleBookmark() async {
-    final bool isCurrentlyMarked = _bookmarkedPage == _currentPage;
-    _triggerTapFeedback(completed: !isCurrentlyMarked);
-    setState(() {
-      _bookmarkedPage = isCurrentlyMarked ? null : _currentPage;
-    });
-    await _persistProgress();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isCurrentlyMarked
-                ? 'تمت إزالة العلامة المرجعية'
-                : 'تم حفظ العلامة المرجعية عند صفحة $_currentPage',
-          ),
-          duration: const Duration(seconds: 1),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
     }
   }
 
-  Future<void> _jumpToBookmark() async {
-    if (_bookmarkedPage == null) return;
-    await _goToPage(_bookmarkedPage!);
+  void _onPointerUp() {
+    if (_pointerDownPos != null && !_movedDuringTouch) {
+      setState(() => _showBottomBar = !_showBottomBar);
+      _saveState();
+    }
+    _pointerDownPos = null;
+    _movedDuringTouch = false;
   }
 
-  void _toggleControls() {
-    _triggerTapFeedback();
-    setState(() {
-      _showControls = !_showControls;
-    });
-    _persistProgress();
-    _notifyParent();
-  }
-
-  _SurahInfo _surahForPage(int page) {
-    _SurahInfo current = _kQuranSurahs.first;
-    for (final s in _kQuranSurahs) {
+  SurahInfo _surahForPage(int page) {
+    SurahInfo res = kSurahs.first;
+    for (final s in kSurahs) {
       if (s.startPage <= page) {
-        current = s;
+        res = s;
       } else {
         break;
       }
     }
-    return current;
+    return res;
   }
 
-  int _juzForPage(int page) {
-    int juz = 1;
-    for (int i = 0; i < _kJuzStartPages.length; i++) {
-      if (_kJuzStartPages[i] <= page) {
-        juz = i + 1;
+  JuzInfo _juzForPage(int page) {
+    JuzInfo res = kJuzList.first;
+    for (final j in kJuzList) {
+      if (j.startPage <= page) {
+        res = j;
       } else {
         break;
       }
     }
-    return juz;
+    return res;
   }
 
-  void _openSurahIndexSheet() {
-    _triggerTapFeedback();
-    String query = '';
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFFFAF6EE),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final filtered = query.trim().isEmpty
-                ? _kQuranSurahs
-                : _kQuranSurahs
-                    .where((s) =>
-                        s.name.contains(query.trim()) ||
-                        '${s.number}'.contains(query.trim()))
-                    .toList();
-
-            return Directionality(
-              textDirection: TextDirection.rtl,
-              child: DraggableScrollableSheet(
-                expand: false,
-                initialChildSize: 0.72,
-                minChildSize: 0.45,
-                maxChildSize: 0.9,
-                builder: (_, scrollController) {
-                  return Column(
-                    children: [
-                      const SizedBox(height: 10),
-                      Container(
-                        width: 42,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.black26,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(
-                          'فهرس السور',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1B4D3E),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: TextField(
-                          onChanged: (v) => setSheetState(() => query = v),
-                          decoration: InputDecoration(
-                            hintText: 'ابحث باسم السورة أو رقمها...',
-                            prefixIcon: const Icon(Icons.search),
-                            filled: true,
-                            fillColor: Colors.white,
-                            contentPadding:
-                                const EdgeInsets.symmetric(horizontal: 12),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: Colors.black12),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: ListView.separated(
-                          controller: scrollController,
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) =>
-                              const Divider(height: 1),
-                          itemBuilder: (_, idx) {
-                            final surah = filtered[idx];
-                            final isSelected =
-                                _surahForPage(_currentPage).number ==
-                                    surah.number;
-                            return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: isSelected
-                                    ? const Color(0xFF1B4D3E)
-                                    : const Color(0xFFE7DFCE),
-                                child: Text(
-                                  '${surah.number}',
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : const Color(0xFF1B4D3E),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                'سورة ${surah.name}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              subtitle: Text('${surah.versesCount} آية'),
-                              trailing: Text(
-                                'ص ${surah.startPage}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF8C621E),
-                                ),
-                              ),
-                              onTap: () async {
-                                Navigator.of(sheetCtx).pop();
-                                await _goToPage(surah.startPage);
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            );
-          },
-        );
-      },
+  Widget _buildSingleSheet(int pageNumber, PageThemePalette palette) {
+    return MushafSingleSheet(
+      pageNumber: pageNumber,
+      surahName: _surahForPage(pageNumber).name,
+      juzTitle: _juzForPage(pageNumber).title,
+      palette: palette,
+      scale: _pageScale,
+      wirdRead: _wirdReadToday,
+      wirdGoal: _dailyWirdGoalPages,
     );
   }
 
-  void _openJuzSheet() {
-    _triggerTapFeedback();
-    final int activeJuz = _juzForPage(_currentPage);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFFFAF6EE),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.black26,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'أجزاء القرآن الكريم',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1B4D3E),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    itemCount: 30,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 1.55,
-                    ),
-                    itemBuilder: (_, index) {
-                      final int juzNum = index + 1;
-                      final int startPage = _kJuzStartPages[index];
-                      final bool isCurrent = juzNum == activeJuz;
-                      return InkWell(
-                        onTap: () async {
-                          Navigator.of(sheetCtx).pop();
-                          await _goToPage(startPage);
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isCurrent
-                                ? const Color(0xFF1B4D3E)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isCurrent
-                                  ? const Color(0xFF1B4D3E)
-                                  : const Color(0xFFD6C7A8),
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'الجزء $juzNum',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: isCurrent
-                                      ? Colors.white
-                                      : const Color(0xFF1B4D3E),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'صفحة $startPage',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isCurrent
-                                      ? Colors.white70
-                                      : const Color(0xFF7A5A24),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _openWirdSheet() {
-    _triggerTapFeedback();
-    int tempGoal = _dailyGoal;
-    int tempRead = _readToday;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFFFAF6EE),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final double progress =
-                (tempRead / (tempGoal <= 0 ? 1 : tempGoal)).clamp(0.0, 1.0);
-            final bool completed = tempRead >= tempGoal;
-
-            return Directionality(
-              textDirection: TextDirection.rtl,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 42,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.black26,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'إدارة الورد اليومي',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1B4D3E),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'هدف الورد اليومي:',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Row(
-                          children: [
-                            IconButton(
-                              onPressed: () {
-                                _triggerTapFeedback();
-                                setSheetState(() {
-                                  tempGoal = (tempGoal - 1).clamp(1, 604);
-                                });
-                              },
-                              icon: const Icon(Icons.remove_circle_outline),
-                            ),
-                            Text(
-                              '$tempGoal صفحة',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                _triggerTapFeedback();
-                                setSheetState(() {
-                                  tempGoal = (tempGoal + 1).clamp(1, 604);
-                                });
-                              },
-                              icon: const Icon(Icons.add_circle_outline),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'المقروء اليوم:',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Row(
-                          children: [
-                            IconButton(
-                              onPressed: () {
-                                _triggerTapFeedback();
-                                setSheetState(() {
-                                  tempRead = (tempRead - 1).clamp(0, 604);
-                                });
-                              },
-                              icon: const Icon(Icons.remove_circle_outline),
-                            ),
-                            Text(
-                              '$tempRead صفحة',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                _triggerTapFeedback();
-                                setSheetState(() {
-                                  tempRead = (tempRead + 1).clamp(0, 604);
-                                });
-                              },
-                              icon: const Icon(Icons.add_circle_outline),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 10,
-                        backgroundColor: const Color(0xFFE5DEC9),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          completed
-                              ? const Color(0xFF1E7E34)
-                              : const Color(0xFF1B4D3E),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      completed
-                          ? 'تم إنجاز الورد اليومي بالكامل (${(progress * 100).round()}%)'
-                          : 'نسبة الإنجاز اليومي: ${(progress * 100).round()}%',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: completed
-                            ? const Color(0xFF1E7E34)
-                            : const Color(0xFF4A4A4A),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final bool nowCompleted = tempRead >= tempGoal;
-                        _triggerTapFeedback(completed: nowCompleted);
-                        setState(() {
-                          _dailyGoal = tempGoal;
-                          _readToday = tempRead;
-                          _wirdCompletedNotified = nowCompleted;
-                        });
-                        await _persistProgress();
-                        _notifyParent();
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                      },
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('حفظ الورد'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1B4D3E),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildRedThreadOverlay(int pageNumber) {
-    if (_bookmarkedPage != pageNumber) {
-      return const SizedBox.shrink();
-    }
-    return Positioned(
-      top: 0,
-      left: 26,
-      child: IgnorePointer(
-        child: SizedBox(
-          width: 28,
-          height: 140,
-          child: CustomPaint(
-            painter: _RedBookmarkThreadPainter(),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPageSurface(int pageNumber) {
-    final surah = _surahForPage(pageNumber);
-    final juz = _juzForPage(pageNumber);
-    final double wirdRatio =
-        (_readToday / (_dailyGoal <= 0 ? 1 : _dailyGoal)).clamp(0.0, 1.0);
-
-    return GestureDetector(
-      onTap: _toggleControls,
-      child: Stack(
-        children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFDF8EC),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFC8A152), width: 1.8),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 8,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'سورة ${surah.name}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1B4D3E),
-                        fontSize: 14,
-                      ),
-                    ),
-                    Text(
-                      'الجزء $juz',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF8C621E),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 16, color: Color(0xFFE3D3B2)),
-                Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'صفحة $pageNumber من $_totalPages',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2421),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'سورة ${surah.name} • الجزء $juz',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: Color(0xFF5A5243),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        SizedBox(
-                          width: 220,
-                          child: Column(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: wirdRatio,
-                                  minHeight: 7,
-                                  backgroundColor: const Color(0xFFEDE4D0),
-                                  valueColor: const AlwaysStoppedAnimation<Color>(
-                                    Color(0xFF1B4D3E),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'الورد اليومي: $_readToday / $_dailyGoal صفحة',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF6B614F),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Text(
-                  '$pageNumber',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Color(0xFF7A5A24),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _buildRedThreadOverlay(pageNumber),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickActionBar() {
-    final bool hasBookmark = _bookmarkedPage != null;
-    final bool currentIsBookmarked = _bookmarkedPage == _currentPage;
-
+  Widget _buildLandscapeSpread(
+    int rightPage,
+    int? leftPage,
+    PageThemePalette palette,
+  ) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B4D3E),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 8,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
+      color: palette.background,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        textDirection: TextDirection.rtl,
         children: [
-          _BarActionItem(
-            icon: Icons.format_list_bulleted,
-            label: 'الفهرس',
-            onTap: _openSurahIndexSheet,
+          Expanded(
+            child: _buildSingleSheet(rightPage, palette),
           ),
-          _BarActionItem(
-            icon: Icons.grid_view_rounded,
-            label: 'الأجزاء',
-            onTap: _openJuzSheet,
+          Container(
+            width: 3,
+            color: palette.outerFrame.withValues(alpha: 0.45),
           ),
-          _BarActionItem(
-            icon: Icons.auto_stories,
-            label: 'الورد',
-            onTap: _openWirdSheet,
-          ),
-          _BarActionItem(
-            icon: currentIsBookmarked
-                ? Icons.bookmark
-                : Icons.bookmark_add_outlined,
-            label: 'علامة',
-            iconColor: currentIsBookmarked ? const Color(0xFFFF6B6B) : Colors.white,
-            onTap: _toggleBookmark,
-          ),
-          _BarActionItem(
-            icon: Icons.bookmark_added,
-            label: hasBookmark ? 'ص $_bookmarkedPage' : 'الرجوع',
-            iconColor: hasBookmark ? const Color(0xFFFFD166) : Colors.white54,
-            onTap: hasBookmark ? _jumpToBookmark : null,
+          Expanded(
+            child: leftPage != null
+                ? _buildSingleSheet(leftPage, palette)
+                : Container(color: palette.paper),
           ),
         ],
       ),
@@ -985,49 +289,872 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
   @override
   Widget build(BuildContext context) {
-    final surah = _surahForPage(_currentPage);
-    final juz = _juzForPage(_currentPage);
+    final PageThemePalette palette = PageThemePalette.fromHueAndShade(
+      hue: _themeHue,
+      shade: _themeShade,
+    );
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              color: const Color(0xFFFAF6EE),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'سورة ${surah.name} • الجزء $juz • صفحة $_currentPage',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: Color(0xFF1B4D3E),
+    final Orientation orientation = MediaQuery.of(context).orientation;
+    final bool isLandscape = orientation == Orientation.landscape;
+
+    if (_lastOrientation != null && _lastOrientation != orientation) {
+      _portraitFlipKey = GlobalKey<PageFlipWidgetState>();
+      _landscapeSpreadFlipKey = GlobalKey<PageFlipWidgetState>();
+    }
+    _lastOrientation = orientation;
+
+    final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
+    final bool hasSecondaryOnCurrent = _secondaryBookmarkPage == _currentPage;
+
+    const double juzBoxWidth = 116.0;
+    const double bookmarkBesideJuzLeft = 22.0 + juzBoxWidth + 4.0;
+
+    return Scaffold(
+      backgroundColor: palette.paper,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final double height = constraints.maxHeight;
+
+          final Widget flipBookWidget = isLandscape
+              ? _buildLandscapeFlipBook(palette)
+              : _buildPortraitFlipBook(palette);
+
+          return Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _onPointerDown,
+            onPointerMove: _onPointerMove,
+            onPointerUp: (_) => _onPointerUp(),
+            onPointerCancel: (_) {
+              _pointerDownPos = null;
+              _movedDuringTouch = false;
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                flipBookWidget,
+                if (hasBookmarkOnCurrent)
+                  _RedBookmarkCordOverlay(
+                    pageHeight: height,
+                    dropRatio: _ribbonDropRatio,
+                    onDropRatioChanged: (newRatio) {
+                      setState(() => _ribbonDropRatio = newRatio);
+                    },
+                    onDragEnd: _saveState,
+                    onTap: _toggleBookmark,
+                  ),
+                Positioned(
+                  top: 3,
+                  left: bookmarkBesideJuzLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _TopQuickChip(
+                        icon: Icons.bookmark,
+                        color: hasBookmarkOnCurrent
+                            ? _softBookmarkRed
+                            : palette.outerFrame,
+                        bgColor: palette.paper,
+                        borderColor: const Color(0xFFE67E22),
+                        tooltip: hasBookmarkOnCurrent
+                            ? 'إزالة الحبل الأحمر'
+                            : 'إنزال الحبل الأحمر',
+                        onTap: _toggleBookmark,
                       ),
+                      if (_bookmarkedPage != null &&
+                          !hasBookmarkOnCurrent) ...[
+                        const SizedBox(width: 2),
+                        _TopQuickChip(
+                          icon: Icons.turned_in,
+                          color: _softBookmarkRed,
+                          bgColor: palette.paper,
+                          borderColor: palette.outerFrame,
+                          tooltip:
+                              'الانتقال إلى الحبل الأحمر (ص $_bookmarkedPage)',
+                          onTap: () => _jumpToPage(_bookmarkedPage!),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (_showBottomBar)
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: _FloatingBottomBar(
+                      palette: palette,
+                      currentPage: _currentPage,
+                      isLandscapeSpread: isLandscape,
+                      hasSecondaryBookmark: hasSecondaryOnCurrent,
+                      secondaryBookmarkPage: _secondaryBookmarkPage,
+                      wirdRead: _wirdReadToday,
+                      wirdGoal: _dailyWirdGoalPages,
+                      onJumpPage: _jumpToPage,
+                      onOpenSurahs: () => _openSurahs(palette),
+                      onOpenJuz: () => _openJuz(palette),
+                      onOpenWird: _openWird,
+                      onToggleSecondaryBookmark: _toggleSecondaryBookmark,
+                      onJumpSecondaryBookmark: _secondaryBookmarkPage == null
+                          ? null
+                          : () => _jumpToPage(_secondaryBookmarkPage!),
+                      onOpenScale: () => _openScale(palette),
+                      onOpenTheme: () => _openThemeCustomizer(palette),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'إظهار/إخفاء أدوات المصحف',
-                    onPressed: _toggleControls,
-                    icon: Icon(
-                      _showControls ? Icons.tune : Icons.tune_outlined,
-                      color: const Color(0xFF1B4D3E),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildPortraitFlipBook(PageThemePalette palette) {
+    final int startIndex =
+        kCrownPointEnabled ? 0 : (_currentPage - 1).clamp(0, totalPages - 1);
+    final int remainingBeforeLast = (totalPages - 1) - startIndex;
+
+    final List<Widget> flipChildren = List.generate(
+      remainingBeforeLast,
+      (offset) {
+        final int pageNum = _allPageNumbers[startIndex + offset];
+        return NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            if (pageNum != _currentPage) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _onPageChanged(pageNum);
+              });
+            }
+            return false;
+          },
+          child: _buildSingleSheet(pageNum, palette),
+        );
+      },
+    );
+
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: PageFlipWidget(
+        key: _portraitFlipKey,
+        backgroundColor: palette.paper,
+        lastPage: _buildSingleSheet(totalPages, palette),
+        children: flipChildren,
+      ),
+    );
+  }
+
+  Widget _buildLandscapeFlipBook(PageThemePalette palette) {
+    final List<(int right, int? left)> spreads = [];
+    for (int p = 1; p <= totalPages; p += 2) {
+      spreads.add((p, p + 1 <= totalPages ? p + 1 : null));
+    }
+
+    final int currentSpreadIdx =
+        ((_currentPage - 1) ~/ 2).clamp(0, spreads.length - 1);
+    final int startSpread = kCrownPointEnabled ? 0 : currentSpreadIdx;
+    final int lastSpreadIdx = spreads.length - 1;
+
+    final List<Widget> spreadWidgets = List.generate(
+      math.max(0, lastSpreadIdx - startSpread),
+      (offset) {
+        final int idx = startSpread + offset;
+        final (int rPage, int? lPage) = spreads[idx];
+        return NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            if (_currentPage != rPage && _currentPage != lPage) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _onPageChanged(rPage);
+              });
+            }
+            return false;
+          },
+          child: _buildLandscapeSpread(rPage, lPage, palette),
+        );
+      },
+    );
+
+    final (int lastR, int? lastL) = spreads.last;
+
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: PageFlipWidget(
+        key: _landscapeSpreadFlipKey,
+        backgroundColor: palette.background,
+        lastPage: _buildLandscapeSpread(lastR, lastL, palette),
+        children: spreadWidgets,
+      ),
+    );
+  }
+
+  void _openThemeCustomizer(PageThemePalette currentPalette) {
+    double tempHue = _themeHue;
+    double tempShade = _themeShade;
+    String tempPresetId = _selectedThemeId;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: currentPalette.paper,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: StatefulBuilder(
+            builder: (context, setLocal) {
+              final livePalette = PageThemePalette.fromHueAndShade(
+                hue: tempHue,
+                shade: tempShade,
+              );
+
+              return Container(
+                color: livePalette.paper,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'ثيم الصفحة (اللون والتدريجة)',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: livePalette.ink,
+                          ),
+                        ),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: livePalette.background,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: livePalette.accent, width: 1.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: kPageThemePresets.map((preset) {
+                        final bool selected = tempPresetId == preset.id;
+                        final pCol = PageThemePalette.fromHueAndShade(
+                          hue: preset.hue,
+                          shade: preset.shade,
+                        );
+                        return ChoiceChip(
+                          selected: selected,
+                          label: Text(preset.name),
+                          selectedColor: pCol.accent.withValues(alpha: 0.22),
+                          backgroundColor: pCol.background,
+                          labelStyle: TextStyle(
+                            color: livePalette.ink,
+                            fontWeight:
+                                selected ? FontWeight.bold : FontWeight.normal,
+                          ),
+                          onSelected: (_) {
+                            setLocal(() {
+                              tempPresetId = preset.id;
+                              tempHue = preset.hue;
+                              tempShade = preset.shade;
+                            });
+                            setState(() {
+                              _selectedThemeId = preset.id;
+                              _themeHue = preset.hue;
+                              _themeShade = preset.shade;
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'اللون: ${tempHue.round()}°',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: livePalette.ink,
+                      ),
+                    ),
+                    Slider(
+                      min: 0.0,
+                      max: 360.0,
+                      value: tempHue,
+                      activeColor: livePalette.accent,
+                      onChanged: (v) {
+                        setLocal(() {
+                          tempHue = v;
+                          tempPresetId = 'custom';
+                        });
+                        setState(() {
+                          _themeHue = v;
+                          _selectedThemeId = 'custom';
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'التدريجة: ${(tempShade * 100).round()}%',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: livePalette.ink,
+                      ),
+                    ),
+                    Slider(
+                      min: 0.0,
+                      max: 1.0,
+                      divisions: 20,
+                      value: tempShade,
+                      activeColor: livePalette.accent,
+                      onChanged: (v) {
+                        setLocal(() {
+                          tempShade = v;
+                          tempPresetId = 'custom';
+                        });
+                        setState(() {
+                          _themeShade = v;
+                          _selectedThemeId = 'custom';
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: livePalette.accent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () {
+                          _saveState();
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('حفظ الثيم'),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  void _openSurahs(PageThemePalette palette) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: palette.paper,
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  'فهرس السور',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: palette.ink),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: kSurahs.length,
+                  separatorBuilder: (_, __) => Divider(
+                      height: 1, color: palette.ink.withValues(alpha: 0.12)),
+                  itemBuilder: (_, i) {
+                    final s = kSurahs[i];
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: palette.ink.withValues(alpha: 0.12),
+                        child: Text('${s.number}',
+                            style: TextStyle(color: palette.ink, fontSize: 13)),
+                      ),
+                      title: Text(s.name,
+                          style: TextStyle(
+                              color: palette.ink, fontWeight: FontWeight.w600)),
+                      subtitle: Text(s.revelationType,
+                          style: TextStyle(
+                              color: palette.ink.withValues(alpha: 0.68))),
+                      trailing: Text('ص ${s.startPage}',
+                          style: TextStyle(
+                              color: palette.ink.withValues(alpha: 0.85))),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _jumpToPage(s.startPage);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _openJuz(PageThemePalette palette) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: palette.paper,
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  'أجزاء المصحف الثلاثون',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: palette.ink),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: kJuzList.length,
+                  separatorBuilder: (_, __) => Divider(
+                      height: 1, color: palette.ink.withValues(alpha: 0.12)),
+                  itemBuilder: (_, i) {
+                    final j = kJuzList[i];
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: palette.ink.withValues(alpha: 0.12),
+                        child: Text('${j.number}',
+                            style: TextStyle(color: palette.ink, fontSize: 13)),
+                      ),
+                      title: Text(j.title,
+                          style: TextStyle(
+                              color: palette.ink, fontWeight: FontWeight.w600)),
+                      trailing: Text('تبدأ من ص ${j.startPage}',
+                          style: TextStyle(
+                              color: palette.ink.withValues(alpha: 0.85))),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _jumpToPage(j.startPage);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _openWird() {
+    int tempGoal = _dailyWirdGoalPages;
+    final int khatmaPercent = ((_currentPage / totalPages) * 100).round();
+    final int estimatedDays =
+        tempGoal > 0 ? ((totalPages - _currentPage) / tempGoal).ceil() : 0;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: StatefulBuilder(
+          builder: (context, setLocal) => AlertDialog(
+            title: const Text('الختمة والورد اليومي'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                    'موضع الختمة الحالي: صفحة $_currentPage من $totalPages ($khatmaPercent%)'),
+                const SizedBox(height: 4),
+                Text('الورد اليومي: $_wirdReadToday / $tempGoal صفحة'),
+                const SizedBox(height: 4),
+                Text(
+                    'الأيام المتبقية لإتمام الختمة تقريباً: $estimatedDays يوم'),
+                const SizedBox(height: 10),
+                Slider(
+                  min: 1,
+                  max: 60,
+                  divisions: 59,
+                  value: tempGoal.toDouble(),
+                  onChanged: (v) => setLocal(() => tempGoal = v.round()),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
+              FilledButton(
+                onPressed: () {
+                  setState(() {
+                    _dailyWirdGoalPages = tempGoal;
+                    if (_wirdReadToday > _dailyWirdGoalPages) {
+                      _wirdReadToday = _dailyWirdGoalPages;
+                    }
+                  });
+                  _saveState();
+                  Navigator.pop(ctx);
+                },
+                child: const Text('حفظ'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openScale(PageThemePalette palette) {
+    double tempScale = _pageScale;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: palette.paper,
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: StatefulBuilder(
+            builder: (context, setLocal) => Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'حجم عرض الصفحة: ${(tempScale * 100).round()}%',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: palette.ink),
+                  ),
+                  Slider(
+                    min: 0.9,
+                    max: 1.25,
+                    divisions: 14,
+                    value: tempScale,
+                    activeColor: palette.accent,
+                    onChanged: (v) {
+                      setLocal(() => tempScale = v);
+                      setState(() => _pageScale = v);
+                    },
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.accent,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () {
+                        _saveState();
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('تم'),
                     ),
                   ),
                 ],
               ),
             ),
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: _totalPages,
-                onPageChanged: _onPageChanged,
-                itemBuilder: (_, index) => _buildPageSurface(index + 1),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TopQuickChip extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final Color bgColor;
+  final Color borderColor;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _TopQuickChip({
+    required this.icon,
+    required this.color,
+    required this.bgColor,
+    required this.borderColor,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: bgColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(4),
+          side: BorderSide(color: borderColor, width: 1.6),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(2.5),
+            child: Icon(icon, size: 15, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RedBookmarkCordOverlay extends StatelessWidget {
+  final double pageHeight;
+  final double dropRatio;
+  final ValueChanged<double> onDropRatioChanged;
+  final VoidCallback onDragEnd;
+  final VoidCallback onTap;
+
+  const _RedBookmarkCordOverlay({
+    required this.pageHeight,
+    required this.dropRatio,
+    required this.onDropRatioChanged,
+    required this.onDragEnd,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final double usableH = math.max(120.0, pageHeight);
+    final double cordLength = (usableH * dropRatio).clamp(64.0, usableH * 0.85);
+
+    return Positioned(
+      top: 0,
+      left: 72,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: onTap,
+        onVerticalDragUpdate: (details) {
+          final double nextLength =
+              (cordLength + details.delta.dy).clamp(64.0, usableH * 0.85);
+          onDropRatioChanged((nextLength / usableH).clamp(0.14, 0.82));
+        },
+        onVerticalDragEnd: (_) => onDragEnd(),
+        child: CustomPaint(
+          size: Size(24, cordLength + 18),
+          painter: _RedCordPainter(cordLength: cordLength),
+        ),
+      ),
+    );
+  }
+}
+
+class _RedCordPainter extends CustomPainter {
+  final double cordLength;
+
+  _RedCordPainter({required this.cordLength});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double cordWidth = 6.0;
+    final double centerX = size.width * 0.5;
+    final double leftX = centerX - cordWidth * 0.5;
+    final double rightX = centerX + cordWidth * 0.5;
+
+    final Path shadowPath = Path()
+      ..moveTo(leftX + 1.5, 0)
+      ..lineTo(rightX + 1.5, 0)
+      ..lineTo(rightX + 1.5, cordLength)
+      ..lineTo(centerX + 1.5, cordLength + 11)
+      ..lineTo(leftX + 1.5, cordLength)
+      ..close();
+
+    canvas.drawPath(
+      shadowPath,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.16)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+    );
+
+    final Paint cordPaint = Paint()
+      ..shader = ui.Gradient.linear(
+        Offset(leftX, 0),
+        Offset(rightX, 0),
+        const [
+          _KhatmaMushafTabState._softBookmarkRedDark,
+          _KhatmaMushafTabState._softBookmarkRedLight,
+          _KhatmaMushafTabState._softBookmarkRed,
+        ],
+        const [0.0, 0.45, 1.0],
+      );
+
+    final Path cordPath = Path()
+      ..moveTo(leftX, 0)
+      ..lineTo(rightX, 0)
+      ..lineTo(rightX, cordLength)
+      ..lineTo(centerX, cordLength + 11)
+      ..lineTo(leftX, cordLength)
+      ..close();
+
+    canvas.drawPath(cordPath, cordPaint);
+
+    canvas.drawCircle(
+      Offset(centerX, cordLength + 12),
+      2.5,
+      Paint()..color = _KhatmaMushafTabState._softBookmarkRedDark,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RedCordPainter oldDelegate) =>
+      oldDelegate.cordLength != cordLength;
+}
+
+class _FloatingBottomBar extends StatelessWidget {
+  final PageThemePalette palette;
+  final int currentPage;
+  final bool isLandscapeSpread;
+  final bool hasSecondaryBookmark;
+  final int? secondaryBookmarkPage;
+  final int wirdRead;
+  final int wirdGoal;
+  final ValueChanged<int> onJumpPage;
+  final VoidCallback onOpenSurahs;
+  final VoidCallback onOpenJuz;
+  final VoidCallback onOpenWird;
+  final VoidCallback onToggleSecondaryBookmark;
+  final VoidCallback? onJumpSecondaryBookmark;
+  final VoidCallback onOpenScale;
+  final VoidCallback onOpenTheme;
+
+  const _FloatingBottomBar({
+    required this.palette,
+    required this.currentPage,
+    required this.isLandscapeSpread,
+    required this.hasSecondaryBookmark,
+    required this.secondaryBookmarkPage,
+    required this.wirdRead,
+    required this.wirdGoal,
+    required this.onJumpPage,
+    required this.onOpenSurahs,
+    required this.onOpenJuz,
+    required this.onOpenWird,
+    required this.onToggleSecondaryBookmark,
+    required this.onJumpSecondaryBookmark,
+    required this.onOpenScale,
+    required this.onOpenTheme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final double ratio =
+        wirdGoal > 0 ? (wirdRead / wirdGoal).clamp(0.0, 1.0) : 0.0;
+    final int khatmaPct = ((currentPage / 604) * 100).round();
+    final String modeLabel = isLandscapeSpread ? 'صفحتان' : 'ورقة';
+
+    return Material(
+      elevation: 6,
+      color: palette.background.withValues(alpha: 0.98),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: palette.ink.withValues(alpha: 0.16)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'ص $currentPage ($modeLabel) • الختمة $khatmaPct% • الورد $wirdRead/$wirdGoal',
+                  style: TextStyle(
+                      fontSize: 11.5, color: palette.ink.withValues(alpha: 0.88)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 4,
+                      thumbShape:
+                          const RoundSliderThumbShape(enabledThumbRadius: 6),
+                    ),
+                    child: Slider(
+                      min: 1,
+                      max: 604,
+                      value: currentPage.toDouble().clamp(1, 604),
+                      activeColor: palette.accent,
+                      onChanged: (v) => onJumpPage(v.round()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 4,
+                backgroundColor: palette.ink.withValues(alpha: 0.12),
+                valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
               ),
             ),
-            if (_showControls) _buildQuickActionBar(),
+            const SizedBox(height: 4),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _BarBtn(
+                    icon: Icons.menu_book_outlined,
+                    label: 'الفهرس',
+                    color: palette.ink,
+                    onTap: onOpenSurahs,
+                  ),
+                  _BarBtn(
+                    icon: Icons.grid_view_outlined,
+                    label: 'الأجزاء',
+                    color: palette.ink,
+                    onTap: onOpenJuz,
+                  ),
+                  _BarBtn(
+                    icon: Icons.track_changes_outlined,
+                    label: 'الورد',
+                    color: palette.ink,
+                    onTap: onOpenWird,
+                  ),
+                  _BarBtn(
+                    icon: hasSecondaryBookmark
+                        ? Icons.bookmark_added
+                        : Icons.bookmark_add_outlined,
+                    label: 'علامة ٢',
+                    color: hasSecondaryBookmark ? palette.accent : palette.ink,
+                    onTap: onToggleSecondaryBookmark,
+                  ),
+                  if (onJumpSecondaryBookmark != null &&
+                      secondaryBookmarkPage != null)
+                    _BarBtn(
+                      icon: Icons.my_location,
+                      label: 'ص $secondaryBookmarkPage',
+                      color: palette.accent,
+                      onTap: onJumpSecondaryBookmark!,
+                    ),
+                  _BarBtn(
+                    icon: Icons.zoom_in_outlined,
+                    label: 'الحجم',
+                    color: palette.ink,
+                    onTap: onOpenScale,
+                  ),
+                  _BarBtn(
+                    icon: Icons.palette_outlined,
+                    label: 'الثيم',
+                    color: palette.ink,
+                    onTap: onOpenTheme,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -1035,65 +1162,35 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   }
 }
 
-class _BarActionItem extends StatelessWidget {
+class _BarBtn extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color iconColor;
-  final VoidCallback? onTap;
+  final Color color;
+  final VoidCallback onTap;
 
-  const _BarActionItem({
+  const _BarBtn({
     required this.icon,
     required this.label,
-    this.iconColor = Colors.white,
+    required this.color,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      borderRadius: BorderRadius.circular(8),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: iconColor, size: 20),
+            Icon(icon, size: 19, color: color),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                color: onTap == null ? Colors.white54 : Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            Text(label, style: TextStyle(fontSize: 10.5, color: color)),
           ],
         ),
       ),
     );
   }
-}
-
-class _RedBookmarkThreadPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint threadPaint = Paint()
-      ..color = const Color(0xFFD62828)
-      ..style = PaintingStyle.fill;
-
-    final Path path = Path()
-      ..moveTo(size.width * 0.30, 0)
-      ..lineTo(size.width * 0.70, 0)
-      ..lineTo(size.width * 0.70, size.height * 0.78)
-      ..lineTo(size.width * 0.50, size.height)
-      ..lineTo(size.width * 0.30, size.height * 0.78)
-      ..close();
-
-    canvas.drawShadow(path, Colors.black26, 3, false);
-    canvas.drawPath(path, threadPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
