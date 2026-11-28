@@ -143,7 +143,7 @@ class LocalIslamicRepository {
   Map<int, QuranPageData>? _cachedQuranPages;
   List<HisnCategory>? _cachedHisnCategories;
 
-  loadQuranPages() async {
+  Future> loadQuranPages() async {
     if (_cachedQuranPages != null) {
       return _cachedQuranPages!;
     }
@@ -209,7 +209,7 @@ class LocalIslamicRepository {
     }
   }
 
-  loadHisnAlMuslim() async {
+  Future<List<HisnCategory>> loadHisnAlMuslim() async {
     if (_cachedHisnCategories != null) {
       return _cachedHisnCategories!;
     }
