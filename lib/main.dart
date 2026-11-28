@@ -20,44 +20,81 @@ void main() {
 class SubtleAudioEffects {
   SubtleAudioEffects._();
 
-  static Future<void> playTap() async {
+  static Future<void> _haptic(
+    Future<void> Function() action, {
+    bool enabled = true,
+  }) async {
+    if (!enabled) return;
     try {
-      await HapticFeedback.selectionClick();
+      await action();
     } catch (_) {}
   }
 
-  static Future<void> playClick() async {
-    await playTap();
+  static Future<void> playTap({
+    bool enabled = true,
+    bool completed = false,
+  }) async {
+    await _haptic(
+      completed ? HapticFeedback.mediumImpact : HapticFeedback.selectionClick,
+      enabled: enabled,
+    );
   }
 
-  static Future<void> playSoft() async {
-    try {
-      await HapticFeedback.lightImpact();
-    } catch (_) {}
+  static Future<void> playClick({
+    bool enabled = true,
+    bool completed = false,
+  }) async {
+    await playTap(enabled: enabled, completed: completed);
   }
 
-  static Future<void> playPageTurn() async {
-    try {
-      await HapticFeedback.lightImpact();
-    } catch (_) {}
+  static Future<void> playSoft({
+    bool enabled = true,
+    bool completed = false,
+  }) async {
+    await _haptic(
+      completed ? HapticFeedback.mediumImpact : HapticFeedback.lightImpact,
+      enabled: enabled,
+    );
   }
 
-  static Future<void> playSuccess() async {
-    try {
-      await HapticFeedback.mediumImpact();
-    } catch (_) {}
+  static Future<void> playPageTurn({
+    bool enabled = true,
+    bool completed = false,
+  }) async {
+    await _haptic(
+      completed ? HapticFeedback.mediumImpact : HapticFeedback.lightImpact,
+      enabled: enabled,
+    );
   }
 
-  static Future<void> playToggle() async {
-    try {
-      await HapticFeedback.selectionClick();
-    } catch (_) {}
+  static Future<void> playSuccess({
+    bool enabled = true,
+    bool completed = true,
+  }) async {
+    await _haptic(
+      HapticFeedback.mediumImpact,
+      enabled: enabled && (completed || true),
+    );
   }
 
-  static Future<void> playAlert() async {
-    try {
-      await HapticFeedback.heavyImpact();
-    } catch (_) {}
+  static Future<void> playToggle({
+    bool enabled = true,
+    bool completed = false,
+  }) async {
+    await _haptic(
+      completed ? HapticFeedback.mediumImpact : HapticFeedback.selectionClick,
+      enabled: enabled,
+    );
+  }
+
+  static Future<void> playAlert({
+    bool enabled = true,
+    bool completed = false,
+  }) async {
+    await _haptic(
+      HapticFeedback.heavyImpact,
+      enabled: enabled,
+    );
   }
 }
 
