@@ -16,6 +16,51 @@ void main() {
   runApp(const Ayyh111QuranApp());
 }
 
+/// مؤثرات صوتية ولمسية خفيفة مشتركة مع التبويبات والواجهة
+class SubtleAudioEffects {
+  SubtleAudioEffects._();
+
+  static Future<void> playTap() async {
+    try {
+      await HapticFeedback.selectionClick();
+    } catch (_) {}
+  }
+
+  static Future<void> playClick() async {
+    await playTap();
+  }
+
+  static Future<void> playSoft() async {
+    try {
+      await HapticFeedback.lightImpact();
+    } catch (_) {}
+  }
+
+  static Future<void> playPageTurn() async {
+    try {
+      await HapticFeedback.lightImpact();
+    } catch (_) {}
+  }
+
+  static Future<void> playSuccess() async {
+    try {
+      await HapticFeedback.mediumImpact();
+    } catch (_) {}
+  }
+
+  static Future<void> playToggle() async {
+    try {
+      await HapticFeedback.selectionClick();
+    } catch (_) {}
+  }
+
+  static Future<void> playAlert() async {
+    try {
+      await HapticFeedback.heavyImpact();
+    } catch (_) {}
+  }
+}
+
 class Ayyh111QuranApp extends StatelessWidget {
   const Ayyh111QuranApp({super.key});
 
@@ -52,7 +97,7 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
   static const int _totalPages = 604;
 
   Map<int, QuranPageData> _pagesMap = const <int, QuranPageData>{};
-  List<HisnCategory> _hisnCategories = const <HisnCategory>{};
+  List<HisnCategory> _hisnCategories = <HisnCategory>[];
   bool _isLoading = true;
 
   int _currentPage = 1;
@@ -64,7 +109,7 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
 
   // تحريك قلب الصفحة في الوضع الأفقي فقط
   late final AnimationController _landscapeFlipController;
-  double _landscapeDragProgress = 0.0; // -1.0 للانتقال للأمام، +1.0 للرجوع للخلف
+  double _landscapeDragProgress = 0.0;
 
   // تحريك تقليب الورقة في الوضع العمودي (محفوظ دون تعديل في حركته)
   late final PageController _portraitPageController;
@@ -84,11 +129,19 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
 
   Future<void> _loadIslamicData() async {
     final loadedPages = await LocalIslamicRepository.instance.loadQuranPages();
-    final loadedHisn = await LocalIslamicRepository.instance.loadHisnAlMuslim();
+    final dynamic loadedHisnRaw =
+        await LocalIslamicRepository.instance.loadHisnAlMuslim();
+
+    final List<HisnCategory> normalizedHisn = loadedHisnRaw is Iterable
+        ? loadedHisnRaw.whereType<HisnCategory>().toList()
+        : <HisnCategory>[];
+
     if (!mounted) return;
     setState(() {
-      _pagesMap = loadedPages;
-      _hisnCategories = loadedHisn;
+      _pagesMap = loadedPages is Map<int, QuranPageData>
+          ? loadedPages
+          : const <int, QuranPageData>{};
+      _hisnCategories = normalizedHisn;
       _isLoading = false;
     });
   }
@@ -125,12 +178,14 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
   }
 
   void _toggleControls() {
+    SubtleAudioEffects.playTap();
     setState(() {
       _controlsVisible = !_controlsVisible;
     });
   }
 
   void _toggleBookmarkOnCurrentPage() {
+    SubtleAudioEffects.playToggle();
     setState(() {
       if (_bookmarkedPage == _currentPage) {
         _bookmarkedPage = null;
@@ -145,11 +200,10 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
   void _onLandscapeHorizontalDragUpdate(DragUpdateDetails details) {
     final double width = MediaQuery.sizeOf(context).width;
     if (width <= 0) return;
-    // في RTL: السحب لليسار (delta.dx < 0) ينتقل للصفحة التالية (progress سالب)
-    // السحب لليمين (delta.dx > 0) يرجع للصفحة السابقة (progress موجب)
     setState(() {
-      _landscapeDragProgress = (_landscapeDragProgress + (details.delta.dx / (width * 0.45)))
-          .clamp(-1.0, 1.0);
+      _landscapeDragProgress =
+          (_landscapeDragProgress + (details.delta.dx / (width * 0.45)))
+              .clamp(-1.0, 1.0);
     });
   }
 
@@ -167,6 +221,7 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
   }
 
   Future<void> _animateLandscapeStep({required bool forward}) async {
+    SubtleAudioEffects.playPageTurn();
     final int step = forward ? 2 : -2;
     final int targetPage = (_currentPage + step).clamp(1, _totalPages);
     _landscapeFlipController.forward(from: 0.0);
@@ -230,7 +285,9 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
   Widget _buildKhatmaHeaderBar() {
     final int currentJuz = (((_currentPage - 1) ~/ 20) + 1).clamp(1, 30);
     final QuranPageData? page = _pagesMap[_currentPage];
-    final String surahLabel = (page != null && page.verses.isNotEmpty && page.verses.first.surahName.isNotEmpty)
+    final String surahLabel = (page != null &&
+            page.verses.isNotEmpty &&
+            page.verses.first.surahName.isNotEmpty)
         ? page.verses.first.surahName
         : 'المصحف الشريف';
 
@@ -245,7 +302,8 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
       ),
       child: Row(
         children: [
-          const Icon(Icons.menu_book_rounded, color: Color(0xFFE5BE63), size: 18),
+          const Icon(Icons.menu_book_rounded,
+              color: Color(0xFFE5BE63), size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -261,6 +319,7 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
           ),
           InkWell(
             onTap: () {
+              SubtleAudioEffects.playTap();
               setState(() {
                 _showKhatmaBanner = false;
               });
@@ -282,6 +341,7 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
       controller: _portraitPageController,
       itemCount: _totalPages,
       onPageChanged: (index) {
+        SubtleAudioEffects.playPageTurn();
         setState(() {
           _currentPage = index + 1;
         });
@@ -304,7 +364,9 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
 
   /// الوضع الأفقي: صفحتان متقابلتان + طيّة وظل منتصف الكتاب + حركة قلب واضحة
   Widget _buildLandscapeTwoPageSpread() {
-    final int rightPageNum = _currentPage.isOdd ? _currentPage : (_currentPage - 1).clamp(1, _totalPages);
+    final int rightPageNum = _currentPage.isOdd
+        ? _currentPage
+        : (_currentPage - 1).clamp(1, _totalPages);
     final int leftPageNum = (rightPageNum + 1).clamp(1, _totalPages);
 
     final double effectiveFlip = _landscapeFlipController.isAnimating
@@ -324,16 +386,13 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
             Row(
               textDirection: TextDirection.rtl,
               children: [
-                // الصفحة اليمنى في الوضع الأفقي (RTL)
                 Expanded(
                   child: _buildQuranPageFrame(
                     pageNumber: rightPageNum,
                     isRightInSpread: true,
                   ),
                 ),
-                // طيّة وتجويف منتصف الكتاب المفتوح
                 _buildCenterBookCrease(),
-                // الصفحة اليسرى في الوضع الأفقي (RTL)
                 Expanded(
                   child: _buildQuranPageFrame(
                     pageNumber: leftPageNum,
@@ -342,8 +401,6 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
                 ),
               ],
             ),
-
-            // تأثير انثناء الورقة عند السحب أو الانتقال في الوضع الأفقي فقط
             if (effectiveFlip.abs() > 0.005)
               IgnorePointer(
                 child: _buildLandscapePageTurnOverlay(
@@ -418,7 +475,9 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
             ),
             child: Center(
               child: Text(
-                turningForward ? 'صفحة ${rightPageNum + 2}' : 'صفحة ${(rightPageNum - 2).clamp(1, _totalPages)}',
+                turningForward
+                    ? 'صفحة ${rightPageNum + 2}'
+                    : 'صفحة ${(rightPageNum - 2).clamp(1, _totalPages)}',
                 style: const TextStyle(
                   color: Color(0xFF2D2414),
                   fontSize: 16,
@@ -438,12 +497,15 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
     bool isLeftInSpread = false,
   }) {
     final QuranPageData? pageData = _pagesMap[pageNumber];
-    final int juz = pageData?.juz ?? (((pageNumber - 1) ~/ 20) + 1).clamp(1, 30);
+    final int juz =
+        pageData?.juz ?? (((pageNumber - 1) ~/ 20) + 1).clamp(1, 30);
     final String versesText = (pageData != null && pageData.verses.isNotEmpty)
         ? pageData.verses.map((v) => '${v.text} ﴿${v.ayahNumber}﴾').join(' ')
         : 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ • الصفحة رقم $pageNumber من المصحف الشريف';
 
-    final String headerTitle = (pageData != null && pageData.verses.isNotEmpty && pageData.verses.first.surahName.isNotEmpty)
+    final String headerTitle = (pageData != null &&
+            pageData.verses.isNotEmpty &&
+            pageData.verses.first.surahName.isNotEmpty)
         ? pageData.verses.first.surahName
         : 'الجزء $juz';
 
@@ -469,7 +531,8 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
         margin: const EdgeInsets.all(6),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
-          border: Border.all(color: _borderGreenColor.withValues(alpha: 0.55), width: 1.1),
+          border: Border.all(
+              color: _borderGreenColor.withValues(alpha: 0.55), width: 1.1),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
@@ -527,7 +590,6 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
     );
   }
 
-  /// الحبل الأحمر والعلامة المرجعية
   Widget _buildRedBookmarkRibbon({required double topInset}) {
     final double topStart = topInset + (_showKhatmaBanner ? 42 : 6);
     return Positioned(
@@ -545,8 +607,8 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
     );
   }
 
-  /// قائمة التحكم السفلية العائمة (تعمل وتستجيب لجميع الأزرار)
-  Widget _buildFloatingControlBar(BuildContext context, Orientation orientation) {
+  Widget _buildFloatingControlBar(
+      BuildContext context, Orientation orientation) {
     return Positioned(
       left: 16,
       right: 16,
@@ -563,7 +625,8 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
               _ControlActionButton(
                 icon: Icons.navigate_next,
                 label: 'السابق',
-                onTap: () => _goToPage(_currentPage - (orientation == Orientation.landscape ? 2 : 1)),
+                onTap: () => _goToPage(_currentPage -
+                    (orientation == Orientation.landscape ? 2 : 1)),
               ),
               _ControlActionButton(
                 icon: _bookmarkedPage == _currentPage
@@ -577,6 +640,7 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
                 icon: Icons.format_paint_outlined,
                 label: 'الورق',
                 onTap: () {
+                  SubtleAudioEffects.playToggle();
                   setState(() {
                     _warmPaperTheme = !_warmPaperTheme;
                   });
@@ -585,12 +649,16 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
               _ControlActionButton(
                 icon: Icons.menu_open_rounded,
                 label: 'الفهرس',
-                onTap: () => _openIndexAndHisnSheet(context),
+                onTap: () {
+                  SubtleAudioEffects.playTap();
+                  _openIndexAndHisnSheet(context);
+                },
               ),
               _ControlActionButton(
                 icon: Icons.navigate_before,
                 label: 'التالي',
-                onTap: () => _goToPage(_currentPage + (orientation == Orientation.landscape ? 2 : 1)),
+                onTap: () => _goToPage(_currentPage +
+                    (orientation == Orientation.landscape ? 2 : 1)),
               ),
             ],
           ),
@@ -650,12 +718,14 @@ class _QuranReaderHomePageState extends State<QuranReaderHomePage>
                 const SizedBox(height: 12),
                 Text(
                   'أقسام حصن المسلم المتاحة: ${_hisnCategories.length}',
-                  style: const TextStyle(color: Color(0xFFD9C79E), fontSize: 13),
+                  style:
+                      const TextStyle(color: Color(0xFFD9C79E), fontSize: 13),
                 ),
                 if (_bookmarkedPage != null) ...[
                   const SizedBox(height: 8),
                   ActionChip(
-                    avatar: const Icon(Icons.bookmark, color: Color(0xFFE53935), size: 18),
+                    avatar: const Icon(Icons.bookmark,
+                        color: Color(0xFFE53935), size: 18),
                     label: Text('الذهاب إلى العلامة (صفحة $_bookmarkedPage)'),
                     onPressed: () {
                       Navigator.pop(sheetContext);
@@ -699,7 +769,8 @@ class _ControlActionButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: iconColor ?? const Color(0xFFF5E6C4), size: 22),
+            Icon(icon,
+                color: iconColor ?? const Color(0xFFF5E6C4), size: 22),
             const SizedBox(height: 2),
             Text(
               label,
