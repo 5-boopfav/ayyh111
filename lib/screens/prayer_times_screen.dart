@@ -96,7 +96,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   Map<_Prayer, DateTime> _computePrayerTimes(DateTime targetDate) {
     final city = _cities[_selectedCityIndex];
     final map = <_Prayer, DateTime>{};
-    final prayers = _Prayer.values;
+    const prayers = _Prayer.values;
 
     for (int i = 0; i < prayers.length; i++) {
       final parts = city.baseTimings[i].split(':');
