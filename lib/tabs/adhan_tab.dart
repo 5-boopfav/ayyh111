@@ -4,21 +4,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/app_data.dart';
 import '../main.dart';
 
 class AdhanHomeTab extends StatefulWidget {
   final bool soundEnabled;
   final bool vibrationEnabled;
+  final int khatmaPage;
+  final int wirdRead;
+  final int wirdGoal;
   final ValueChanged<bool>? onSoundChanged;
   final ValueChanged<bool>? onVibrationChanged;
+  final ValueChanged<bool>? onToggleSound;
+  final ValueChanged<bool>? onToggleVibration;
+  final VoidCallback? onOpenKhatma;
+  final VoidCallback? onOpenAthkar;
 
   const AdhanHomeTab({
     super.key,
     required this.soundEnabled,
     required this.vibrationEnabled,
+    this.khatmaPage = 1,
+    this.wirdRead = 0,
+    this.wirdGoal = 20,
     this.onSoundChanged,
     this.onVibrationChanged,
+    this.onToggleSound,
+    this.onToggleVibration,
+    this.onOpenKhatma,
+    this.onOpenAthkar,
   });
 
   @override
@@ -182,12 +195,20 @@ class _AdhanHomeTabState extends State<AdhanHomeTab> {
     return 'آخر تحديث للمواقيت: $formatted • المدينة: $_selectedCity';
   }
 
+  void _handleSoundSwitch(bool value) {
+    widget.onSoundChanged?.call(value);
+    widget.onToggleSound?.call(value);
+  }
+
+  void _handleVibrationSwitch(bool value) {
+    widget.onVibrationChanged?.call(value);
+    widget.onToggleVibration?.call(value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final nextInfo = _nextPrayerInfo();
-
-    // تأمين قيمة DateTime غير قابلة لـ null لتمريرها بأمان (السطر 291)
     final DateTime guaranteedSyncDate = _lastSyncedAt ?? _now;
     final String syncSummary = _buildSyncStatusText(guaranteedSyncDate);
 
@@ -229,9 +250,38 @@ class _AdhanHomeTabState extends State<AdhanHomeTab> {
                     ),
                     const SizedBox(height: 4),
                     Text(
+                      'الختمة: صفحة ${widget.khatmaPage} من 604 • الورد اليومي: ${widget.wirdRead}/${widget.wirdGoal}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
                       syncSummary,
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (widget.onOpenKhatma != null ||
+                        widget.onOpenAthkar != null) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (widget.onOpenKhatma != null)
+                            FilledButton.tonalIcon(
+                              onPressed: widget.onOpenKhatma,
+                              icon: const Icon(Icons.menu_book_outlined),
+                              label: const Text('متابعة الختمة'),
+                            ),
+                          if (widget.onOpenAthkar != null)
+                            FilledButton.tonalIcon(
+                              onPressed: widget.onOpenAthkar,
+                              icon: const Icon(Icons.spa_outlined),
+                              label: const Text('الأذكار'),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -344,20 +394,18 @@ class _AdhanHomeTabState extends State<AdhanHomeTab> {
                         _savePrefs();
                       },
                     ),
-                    if (widget.onSoundChanged != null)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('المؤثرات الصوتية'),
-                        value: widget.soundEnabled,
-                        onChanged: widget.onSoundChanged,
-                      ),
-                    if (widget.onVibrationChanged != null)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('الاهتزاز اللمسي'),
-                        value: widget.vibrationEnabled,
-                        onChanged: widget.onVibrationChanged,
-                      ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('المؤثرات الصوتية'),
+                      value: widget.soundEnabled,
+                      onChanged: _handleSoundSwitch,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('الاهتزاز اللمسي'),
+                      value: widget.vibrationEnabled,
+                      onChanged: _handleVibrationSwitch,
+                    ),
                   ],
                 ),
               ),
