@@ -38,7 +38,6 @@ class _HomePrayerScreenState extends State<HomePrayerScreen> {
   DateTime _now = DateTime.now();
 
   double _latitude = 24.7136;
-  double _longitude = 46.6753;
 
   final Map<_HomePrayer, bool> _alertEnabled = {
     _HomePrayer.fajr: true,
@@ -169,10 +168,8 @@ class _HomePrayerScreenState extends State<HomePrayerScreen> {
               setState(() {
                 if (_isMakkah) {
                   _latitude = 24.7136;
-                  _longitude = 46.6753;
                 } else {
                   _latitude = 21.3891;
-                  _longitude = 39.8579;
                 }
               });
               final city = _isMakkah ? 'مكة المكرمة' : 'الرياض';
