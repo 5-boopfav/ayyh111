@@ -1,18 +1,17 @@
-name: mushaf_app
-description: "تطبيق المصحف الشريف بصفحات PNG كاملة مع تقليب الصفحات والوضع الليلي."
+name: ayyh111
+description: Quran, Adhan, and Athkar application.
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.27.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
   shared_preferences: ^2.3.3
-  adhan: ^2.0.0
-  page_flip: ^0.1.0
+  turnable_page: ^1.0.0
 
 dev_dependencies:
   flutter_test:
@@ -21,6 +20,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
   assets:
-    - assets/images/quran/
+    - assets/
