@@ -1,18 +1,30 @@
 import 'dart:async';
-import 'package:adhan/adhan.dart';
+
 import 'package:flutter/material.dart';
+
+enum _Prayer {
+  fajr,
+  sunrise,
+  dhuhr,
+  asr,
+  maghrib,
+  isha,
+}
+
+enum _Madhab {
+  shafi,
+  hanafi,
+}
 
 class _CityPreset {
   final String name;
-  final double latitude;
-  final double longitude;
-  final CalculationParameters Function() methodBuilder;
+  final List<String> baseTimings;
+  final int hanafiAsrExtraMinutes;
 
   const _CityPreset({
     required this.name,
-    required this.latitude,
-    required this.longitude,
-    required this.methodBuilder,
+    required this.baseTimings,
+    this.hanafiAsrExtraMinutes = 55,
   });
 }
 
@@ -24,59 +36,43 @@ class PrayerTimesScreen extends StatefulWidget {
 }
 
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
-  static final List<_CityPreset> _cities = <_CityPreset>[
+  static const List<_CityPreset> _cities = <_CityPreset>[
     _CityPreset(
       name: 'الرياض',
-      latitude: 24.7136,
-      longitude: 46.6753,
-      methodBuilder: CalculationMethod.umm_al_qura.getParameters,
+      baseTimings: ['04:58', '06:21', '11:51', '14:52', '17:13', '18:43'],
     ),
     _CityPreset(
       name: 'مكة المكرمة',
-      latitude: 21.3891,
-      longitude: 39.8579,
-      methodBuilder: CalculationMethod.umm_al_qura.getParameters,
+      baseTimings: ['05:24', '06:44', '12:22', '15:27', '17:48', '19:18'],
     ),
     _CityPreset(
       name: 'المدينة المنورة',
-      latitude: 24.5247,
-      longitude: 39.5692,
-      methodBuilder: CalculationMethod.umm_al_qura.getParameters,
+      baseTimings: ['05:22', '06:45', '12:20', '15:20', '17:40', '19:10'],
     ),
     _CityPreset(
       name: 'جدة',
-      latitude: 21.4858,
-      longitude: 39.1925,
-      methodBuilder: CalculationMethod.umm_al_qura.getParameters,
+      baseTimings: ['05:27', '06:47', '12:25', '15:30', '17:51', '19:21'],
     ),
     _CityPreset(
       name: 'الدمام',
-      latitude: 26.4207,
-      longitude: 50.0888,
-      methodBuilder: CalculationMethod.umm_al_qura.getParameters,
+      baseTimings: ['04:45', '06:06', '11:36', '14:35', '16:55', '18:25'],
     ),
     _CityPreset(
       name: 'القاهرة',
-      latitude: 30.0444,
-      longitude: 31.2357,
-      methodBuilder: CalculationMethod.egyptian.getParameters,
+      baseTimings: ['04:48', '06:16', '11:54', '14:50', '17:04', '18:24'],
     ),
     _CityPreset(
       name: 'دبي',
-      latitude: 25.2048,
-      longitude: 55.2708,
-      methodBuilder: CalculationMethod.dubai.getParameters,
+      baseTimings: ['05:06', '06:24', '12:04', '15:03', '17:22', '18:52'],
     ),
     _CityPreset(
       name: 'عمّان',
-      latitude: 31.9539,
-      longitude: 35.9106,
-      methodBuilder: CalculationMethod.muslim_world_league.getParameters,
+      baseTimings: ['04:42', '06:05', '11:38', '14:27', '16:38', '17:59'],
     ),
   ];
 
   int _selectedCityIndex = 0;
-  Madhab _madhab = Madhab.shafi;
+  _Madhab _madhab = _Madhab.shafi;
   Timer? _ticker;
   DateTime _now = DateTime.now();
 
@@ -97,12 +93,28 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     super.dispose();
   }
 
-  PrayerTimes _computePrayerTimes(DateTime targetDate) {
+  Map<_Prayer, DateTime> _computePrayerTimes(DateTime targetDate) {
     final city = _cities[_selectedCityIndex];
-    final coordinates = Coordinates(city.latitude, city.longitude);
-    final params = city.methodBuilder()..madhab = _madhab;
-    final dateComponents = DateComponents.from(targetDate);
-    return PrayerTimes(coordinates, dateComponents, params);
+    final map = <_Prayer, DateTime>{};
+    final prayers = _Prayer.values;
+
+    for (int i = 0; i < prayers.length; i++) {
+      final parts = city.baseTimings[i].split(':');
+      final hour = int.tryParse(parts[0]) ?? 12;
+      final minute = int.tryParse(parts[1]) ?? 0;
+      DateTime dt = DateTime(
+        targetDate.year,
+        targetDate.month,
+        targetDate.day,
+        hour,
+        minute,
+      );
+      if (prayers[i] == _Prayer.asr && _madhab == _Madhab.hanafi) {
+        dt = dt.add(Duration(minutes: city.hanafiAsrExtraMinutes));
+      }
+      map[prayers[i]] = dt;
+    }
+    return map;
   }
 
   String _formatTime(DateTime? time) {
@@ -123,41 +135,20 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     return '$hours:$minutes:$seconds';
   }
 
-  String _prayerArabicName(Prayer prayer) {
+  String _prayerArabicName(_Prayer prayer) {
     switch (prayer) {
-      case Prayer.fajr:
+      case _Prayer.fajr:
         return 'الفجر';
-      case Prayer.sunrise:
+      case _Prayer.sunrise:
         return 'الشروق';
-      case Prayer.dhuhr:
+      case _Prayer.dhuhr:
         return 'الظهر';
-      case Prayer.asr:
+      case _Prayer.asr:
         return 'العصر';
-      case Prayer.maghrib:
+      case _Prayer.maghrib:
         return 'المغرب';
-      case Prayer.isha:
+      case _Prayer.isha:
         return 'العشاء';
-      case Prayer.none:
-        return 'الفجر';
-    }
-  }
-
-  DateTime? _timeForPrayer(PrayerTimes times, Prayer prayer) {
-    switch (prayer) {
-      case Prayer.fajr:
-        return times.fajr;
-      case Prayer.sunrise:
-        return times.sunrise;
-      case Prayer.dhuhr:
-        return times.dhuhr;
-      case Prayer.asr:
-        return times.asr;
-      case Prayer.maghrib:
-        return times.maghrib;
-      case Prayer.isha:
-        return times.isha;
-      case Prayer.none:
-        return null;
     }
   }
 
@@ -167,25 +158,63 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     final city = _cities[_selectedCityIndex];
     final todayTimes = _computePrayerTimes(_now);
 
-    Prayer nextPrayer = todayTimes.nextPrayer();
-    DateTime? nextPrayerTime = _timeForPrayer(todayTimes, nextPrayer);
+    _Prayer nextPrayer = _Prayer.fajr;
+    DateTime nextPrayerTime =
+        _computePrayerTimes(_now.add(const Duration(days: 1)))[_Prayer.fajr]!;
 
-    if (nextPrayer == Prayer.none || nextPrayerTime == null) {
-      final tomorrow = _now.add(const Duration(days: 1));
-      final tomorrowTimes = _computePrayerTimes(tomorrow);
-      nextPrayer = Prayer.fajr;
-      nextPrayerTime = tomorrowTimes.fajr;
+    for (final prayer in _Prayer.values) {
+      final candidate = todayTimes[prayer];
+      if (candidate != null && candidate.isAfter(_now)) {
+        nextPrayer = prayer;
+        nextPrayerTime = candidate;
+        break;
+      }
     }
 
     final remaining = nextPrayerTime.difference(_now);
 
-    final rows = <({Prayer prayer, String title, DateTime time, IconData icon})>[
-      (prayer: Prayer.fajr, title: 'الفجر', time: todayTimes.fajr, icon: Icons.wb_twilight),
-      (prayer: Prayer.sunrise, title: 'الشروق', time: todayTimes.sunrise, icon: Icons.wb_sunny_outlined),
-      (prayer: Prayer.dhuhr, title: 'الظهر', time: todayTimes.dhuhr, icon: Icons.wb_sunny),
-      (prayer: Prayer.asr, title: 'العصر', time: todayTimes.asr, icon: Icons.sunny_snowing),
-      (prayer: Prayer.maghrib, title: 'المغرب', time: todayTimes.maghrib, icon: Icons.nights_stay_outlined),
-      (prayer: Prayer.isha, title: 'العشاء', time: todayTimes.isha, icon: Icons.bedtime),
+    final rows = <({
+      _Prayer prayer,
+      String title,
+      DateTime time,
+      IconData icon,
+    })>[
+      (
+        prayer: _Prayer.fajr,
+        title: 'الفجر',
+        time: todayTimes[_Prayer.fajr]!,
+        icon: Icons.wb_twilight,
+      ),
+      (
+        prayer: _Prayer.sunrise,
+        title: 'الشروق',
+        time: todayTimes[_Prayer.sunrise]!,
+        icon: Icons.wb_sunny_outlined,
+      ),
+      (
+        prayer: _Prayer.dhuhr,
+        title: 'الظهر',
+        time: todayTimes[_Prayer.dhuhr]!,
+        icon: Icons.wb_sunny,
+      ),
+      (
+        prayer: _Prayer.asr,
+        title: 'العصر',
+        time: todayTimes[_Prayer.asr]!,
+        icon: Icons.sunny_snowing,
+      ),
+      (
+        prayer: _Prayer.maghrib,
+        title: 'المغرب',
+        time: todayTimes[_Prayer.maghrib]!,
+        icon: Icons.nights_stay_outlined,
+      ),
+      (
+        prayer: _Prayer.isha,
+        title: 'العشاء',
+        time: todayTimes[_Prayer.isha]!,
+        icon: Icons.bedtime,
+      ),
     ];
 
     return Scaffold(
@@ -201,12 +230,12 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             onPressed: () {
               setState(() {
                 _madhab =
-                    _madhab == Madhab.shafi ? Madhab.hanafi : Madhab.shafi;
+                    _madhab == _Madhab.shafi ? _Madhab.hanafi : _Madhab.shafi;
               });
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    _madhab == Madhab.shafi
+                    _madhab == _Madhab.shafi
                         ? 'تم ضبط العصر على جمهور الفقهاء (الشافعي/المالكي/الحنبلي).'
                         : 'تم ضبط العصر على المذهب الحنفي.',
                   ),
@@ -261,7 +290,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 child: Column(
                   children: [
                     Text(
-                      '${city.name} • ${_madhab == Madhab.hanafi ? 'الحنفي' : 'الجمهور'}',
+                      '${city.name} • ${_madhab == _Madhab.hanafi ? 'الحنفي' : 'الجمهور'}',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.9),
                         fontSize: 13,
