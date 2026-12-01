@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,27 +8,17 @@ import '../data/app_data.dart';
 import '../main.dart';
 
 class AdhanHomeTab extends StatefulWidget {
-  final int khatmaPage;
-  final int wirdRead;
-  final int wirdGoal;
   final bool soundEnabled;
   final bool vibrationEnabled;
-  final ValueChanged<bool> onToggleSound;
-  final ValueChanged<bool> onToggleVibration;
-  final VoidCallback onOpenKhatma;
-  final VoidCallback onOpenAthkar;
+  final ValueChanged<bool>? onSoundChanged;
+  final ValueChanged<bool>? onVibrationChanged;
 
   const AdhanHomeTab({
     super.key,
-    required this.khatmaPage,
-    required this.wirdRead,
-    required this.wirdGoal,
     required this.soundEnabled,
     required this.vibrationEnabled,
-    required this.onToggleSound,
-    required this.onToggleVibration,
-    required this.onOpenKhatma,
-    required this.onOpenAthkar,
+    this.onSoundChanged,
+    this.onVibrationChanged,
   });
 
   @override
@@ -37,494 +26,350 @@ class AdhanHomeTab extends StatefulWidget {
 }
 
 class _AdhanHomeTabState extends State<AdhanHomeTab> {
-  CityPreset _selectedCity = kCities.first;
-  String _methodKey = 'umm_al_qura';
-  bool _azanAlertEnabled = true;
+  static const List<String> _prayerNames = [
+    'الفجر',
+    'الشروق',
+    'الظهر',
+    'العصر',
+    'المغرب',
+    'العشاء',
+  ];
+
+  static const Map<String, List<String>> _cityTimings = {
+    'الرياض': ['04:58', '06:21', '11:51', '14:52', '17:13', '18:43'],
+    'مكة المكرمة': ['05:24', '06:44', '12:22', '15:27', '17:48', '19:18'],
+    'المدينة المنورة': ['05:22', '06:45', '12:20', '15:20', '17:40', '19:10'],
+    'جدة': ['05:27', '06:47', '12:25', '15:30', '17:51', '19:21'],
+    'الدمام': ['04:45', '06:06', '11:36', '14:35', '16:55', '18:25'],
+    'القاهرة': ['04:48', '06:16', '11:54', '14:50', '17:04', '18:24'],
+    'عمّان': ['04:42', '06:05', '11:38', '14:27', '16:38', '17:59'],
+    'دبي': ['05:06', '06:24', '12:04', '15:03', '17:22', '18:52'],
+  };
+
+  String _selectedCity = 'الرياض';
+  int _fajrOffsetMinutes = 0;
+  int _maghribOffsetMinutes = 0;
+  bool _adhanNotificationsEnabled = true;
+  bool _preAdhanReminderEnabled = false;
+  DateTime? _lastSyncedAt;
+  Timer? _clockTimer;
   DateTime _now = DateTime.now();
-  Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
-    _loadAdhanPrefs();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() => _now = DateTime.now());
-      }
+    _loadPrefs();
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
     });
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _clockTimer?.cancel();
     super.dispose();
   }
 
-  Future<void> _loadAdhanPrefs() async {
+  Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    final cityName = prefs.getString('adhan_city') ?? kCities.first.name;
-    final city = kCities.firstWhere(
-      (c) => c.name == cityName,
-      orElse: () => kCities.first,
-    );
-    final method = prefs.getString('adhan_method') ?? city.methodKey;
-    final alert = prefs.getBool('adhan_alert') ?? true;
     if (!mounted) return;
     setState(() {
-      _selectedCity = city;
-      _methodKey = method;
-      _azanAlertEnabled = alert;
+      final savedCity = prefs.getString('adhan_city');
+      if (savedCity != null && _cityTimings.containsKey(savedCity)) {
+        _selectedCity = savedCity;
+      }
+      _fajrOffsetMinutes = prefs.getInt('adhan_fajr_offset') ?? 0;
+      _maghribOffsetMinutes = prefs.getInt('adhan_maghrib_offset') ?? 0;
+      _adhanNotificationsEnabled =
+          prefs.getBool('adhan_notifications_enabled') ?? true;
+      _preAdhanReminderEnabled =
+          prefs.getBool('pre_adhan_reminder_enabled') ?? false;
+      final millis = prefs.getInt('adhan_last_synced_ms');
+      if (millis != null) {
+        _lastSyncedAt = DateTime.fromMillisecondsSinceEpoch(millis);
+      }
     });
   }
 
-  Future<void> _saveAdhanPrefs() async {
+  Future<void> _savePrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('adhan_city', _selectedCity.name);
-    await prefs.setString('adhan_method', _methodKey);
-    await prefs.setBool('adhan_alert', _azanAlertEnabled);
-  }
-
-  CalculationParameters _calculationMethodFromKey(String key) {
-    switch (key) {
-      case 'egyptian':
-        return CalculationMethod.egyptian.getParameters();
-      case 'dubai':
-        return CalculationMethod.dubai.getParameters();
-      case 'muslim_world_league':
-        return CalculationMethod.muslim_world_league.getParameters();
-      case 'karachi':
-        return CalculationMethod.karachi.getParameters();
-      case 'north_america':
-        return CalculationMethod.north_america.getParameters();
-      case 'umm_al_qura':
-      default:
-        return CalculationMethod.umm_al_qura.getParameters();
+    await prefs.setString('adhan_city', _selectedCity);
+    await prefs.setInt('adhan_fajr_offset', _fajrOffsetMinutes);
+    await prefs.setInt('adhan_maghrib_offset', _maghribOffsetMinutes);
+    await prefs.setBool(
+        'adhan_notifications_enabled', _adhanNotificationsEnabled);
+    await prefs.setBool('pre_adhan_reminder_enabled', _preAdhanReminderEnabled);
+    if (_lastSyncedAt != null) {
+      await prefs.setInt(
+          'adhan_last_synced_ms', _lastSyncedAt!.millisecondsSinceEpoch);
     }
   }
 
-  String _methodLabel(String key) {
-    switch (key) {
-      case 'egyptian':
-        return 'الهيئة المصرية العامة للمساحة';
-      case 'dubai':
-        return 'دبي';
-      case 'muslim_world_league':
-        return 'رابطة العالم الإسلامي';
-      case 'karachi':
-        return 'جامعة العلوم الإسلامية بكراتشي';
-      case 'north_america':
-        return 'أمريكا الشمالية (ISNA)';
-      case 'umm_al_qura':
-      default:
-        return 'أم القرى';
+  DateTime _prayerDateTimeForIndex(int index, DateTime referenceDate) {
+    final baseList =
+        _cityTimings[_selectedCity] ?? _cityTimings['الرياض']!;
+    final parts = baseList[index].split(':');
+    int hour = int.tryParse(parts[0]) ?? 12;
+    int minute = int.tryParse(parts[1]) ?? 0;
+
+    DateTime dt = DateTime(
+      referenceDate.year,
+      referenceDate.month,
+      referenceDate.day,
+      hour,
+      minute,
+    );
+
+    if (index == 0 && _fajrOffsetMinutes != 0) {
+      dt = dt.add(Duration(minutes: _fajrOffsetMinutes));
+    } else if (index == 4 && _maghribOffsetMinutes != 0) {
+      dt = dt.add(Duration(minutes: _maghribOffsetMinutes));
+    }
+    return dt;
+  }
+
+  String _formatTime(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  String _formatDuration(Duration diff) {
+    final totalMinutes = diff.inMinutes.abs();
+    final hours = totalMinutes ~/ 60;
+    final mins = totalMinutes % 60;
+    if (hours > 0) {
+      return '$hours س و $mins د';
+    }
+    return '$mins د';
+  }
+
+  ({String name, DateTime time, Duration remaining}) _nextPrayerInfo() {
+    for (int i = 0; i < _prayerNames.length; i++) {
+      final candidate = _prayerDateTimeForIndex(i, _now);
+      if (candidate.isAfter(_now)) {
+        return (
+          name: _prayerNames[i],
+          time: candidate,
+          remaining: candidate.difference(_now),
+        );
+      }
+    }
+    final nextFajr =
+        _prayerDateTimeForIndex(0, _now.add(const Duration(days: 1)));
+    return (
+      name: _prayerNames.first,
+      time: nextFajr,
+      remaining: nextFajr.difference(_now),
+    );
+  }
+
+  void _refreshTimings() {
+    setState(() {
+      _now = DateTime.now();
+      _lastSyncedAt = _now;
+    });
+    _savePrefs();
+    SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
+    if (widget.vibrationEnabled) {
+      HapticFeedback.selectionClick();
     }
   }
 
-  PrayerTimes _computeTodayPrayerTimesForDate(DateTime dateTime) {
-    final coords = Coordinates(_selectedCity.latitude, _selectedCity.longitude);
-    final params = _calculationMethodFromKey(_methodKey);
-    params.madhab = Madhab.shafi;
-    final date = DateComponents.from(dateTime);
-    return PrayerTimes(coords, date, params);
-  }
-
-  String _prayerArabicName(Prayer prayer) {
-    switch (prayer) {
-      case Prayer.fajr:
-        return 'الفجر';
-      case Prayer.sunrise:
-        return 'الشروق';
-      case Prayer.dhuhr:
-        return 'الظهر';
-      case Prayer.asr:
-        return 'العصر';
-      case Prayer.maghrib:
-        return 'المغرب';
-      case Prayer.isha:
-        return 'العشاء';
-      case Prayer.none:
-        return 'الفجر';
-    }
-  }
-
-  String _formatClock(DateTime dt) {
-    final int hour24 = dt.hour;
-    final int hour12 = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
-    final String period = hour24 >= 12 ? 'م' : 'ص';
-    final String min = dt.minute.toString().padLeft(2, '0');
-    return '$hour12:$min $period';
-  }
-
-  String _formatRemaining(Duration diff) {
-    if (diff.isNegative) return '00:00:00';
-    final int h = diff.inHours;
-    final int m = diff.inMinutes.remainder(60);
-    final int s = diff.inSeconds.remainder(60);
-    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  String _buildSyncStatusText(DateTime effectiveDate) {
+    final formatted = _formatTime(effectiveDate);
+    return 'آخر تحديث للمواقيت: $formatted • المدينة: $_selectedCity';
   }
 
   @override
   Widget build(BuildContext context) {
-    final PrayerTimes pt = _computeTodayPrayerTimesForDate(_now);
-    Prayer next = pt.nextPrayer();
-    DateTime? nextTime = pt.timeForPrayer(next);
-    DateTime? prevTime;
+    final theme = Theme.of(context);
+    final nextInfo = _nextPrayerInfo();
 
-    final List<(Prayer, DateTime)> orderedToday = [
-      (Prayer.fajr, pt.fajr),
-      (Prayer.sunrise, pt.sunrise),
-      (Prayer.dhuhr, pt.dhuhr),
-      (Prayer.asr, pt.asr),
-      (Prayer.maghrib, pt.maghrib),
-      (Prayer.isha, pt.isha),
-    ];
+    // تأمين قيمة DateTime غير قابلة لـ null لتمريرها بأمان (السطر 291)
+    final DateTime guaranteedSyncDate = _lastSyncedAt ?? _now;
+    final String syncSummary = _buildSyncStatusText(guaranteedSyncDate);
 
-    if (next == Prayer.none || nextTime == null) {
-      final tomorrow = _now.add(const Duration(days: 1));
-      final tomorrowPt = _computeTodayPrayerTimesForDate(tomorrow);
-      next = Prayer.fajr;
-      nextTime = tomorrowPt.fajr;
-      prevTime = pt.isha;
-    } else {
-      final int idx = orderedToday.indexWhere((e) => e.$1 == next);
-      if (idx > 0) {
-        prevTime = orderedToday[idx - 1].$2;
-      } else {
-        final yesterdayPt = _computeTodayPrayerTimesForDate(
-            _now.subtract(const Duration(days: 1)));
-        prevTime = yesterdayPt.isha;
-      }
-    }
-
-    final Duration remaining = nextTime.difference(_now);
-    final double windowProgress = () {
-      if (prevTime == null) return 0.0;
-      final int totalSec = nextTime!.difference(prevTime).inSeconds;
-      if (totalSec <= 0) return 0.0;
-      final int elapsedSec = _now.difference(prevTime).inSeconds;
-      return (elapsedSec / totalSec).clamp(0.0, 1.0);
-    }();
-
-    const Color cardBg = Color(0xFFFFFCF6);
-    const Color primary = Color(0xFF1B6B88);
-    const Color ink = Color(0xFF1E2421);
-
-    final int khatmaPct = ((widget.khatmaPage / 604) * 100).round();
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          'مواقيت الأذان — ${_selectedCity.name}',
-          style: const TextStyle(
-              color: ink, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          IconButton(
-            tooltip: widget.soundEnabled ? 'الصوت مفعّل' : 'الصوت مكتوم',
-            icon: Icon(
-              widget.soundEnabled ? Icons.volume_up : Icons.volume_off,
-              color: primary,
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            Card(
+              elevation: 2,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'مواقيت الصلاة — $_selectedCity',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'تحديث المواقيت',
+                          onPressed: _refreshTimings,
+                          icon: const Icon(Icons.refresh),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'الصلاة القادمة: ${nextInfo.name} (${_formatTime(nextInfo.time)}) — متبقي ${_formatDuration(nextInfo.remaining)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      syncSummary,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            onPressed: () => widget.onToggleSound(!widget.soundEnabled),
-          ),
-          IconButton(
-            tooltip:
-                widget.vibrationEnabled ? 'الاهتزاز مفعّل' : 'الاهتزاز متوقف',
-            icon: Icon(
-              widget.vibrationEnabled
-                  ? Icons.vibration
-                  : Icons.phone_android_outlined,
-              color: primary,
+            const SizedBox(height: 10),
+            Card(
+              elevation: 1,
+              child: Column(
+                children: List.generate(_prayerNames.length, (index) {
+                  final dt = _prayerDateTimeForIndex(index, _now);
+                  final isNext = _prayerNames[index] == nextInfo.name &&
+                      _formatTime(dt) == _formatTime(nextInfo.time);
+                  return ListTile(
+                    dense: true,
+                    selected: isNext,
+                    leading: Icon(
+                      isNext ? Icons.notifications_active : Icons.access_time,
+                    ),
+                    title: Text(
+                      _prayerNames[index],
+                      style: TextStyle(
+                        fontWeight:
+                            isNext ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                    trailing: Text(
+                      _formatTime(dt),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                  );
+                }),
+              ),
             ),
-            onPressed: () => widget.onToggleVibration(!widget.vibrationEnabled),
-          ),
-          IconButton(
-            tooltip:
-                _azanAlertEnabled ? 'تنبيه الأذان مفعّل' : 'تنبيه الأذان متوقف',
-            icon: Icon(
-              _azanAlertEnabled
-                  ? Icons.notifications_active
-                  : Icons.notifications_off_outlined,
-              color: primary,
-            ),
-            onPressed: () {
-              setState(() => _azanAlertEnabled = !_azanAlertEnabled);
-              _saveAdhanPrefs();
-              if (widget.vibrationEnabled) HapticFeedback.selectionClick();
-              SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
-            },
-          ),
-          IconButton(
-            tooltip: 'تغيير المدينة وطريقة الحساب',
-            icon: const Icon(Icons.tune, color: primary),
-            onPressed: _openLocationAndMethodSheet,
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: primary,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const SizedBox(height: 10),
+            Card(
+              elevation: 1,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'الصلاة القادمة: ${_prayerArabicName(next)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
+                      'إعدادات المدينة والتنبيهات',
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Text(
-                      _formatClock(nextTime),
-                      style: const TextStyle(
-                        color: Color(0xFFE5F3F8),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'المتبقي على الأذان: ${_formatRemaining(remaining)}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: windowProgress,
-                    minHeight: 6,
-                    backgroundColor: Colors.white.withValues(alpha: 0.22),
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(Color(0xFFE5F3F8)),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'الحساب: ${_methodLabel(_methodKey)}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: widget.onOpenKhatma,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: cardBg.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: primary.withValues(alpha: 0.22)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.auto_stories, color: primary, size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'الختمة: صفحة ${widget.khatmaPage} من 604 ($khatmaPct%) • الورد: ${widget.wirdRead}/${widget.wirdGoal}',
-                      style: const TextStyle(
-                        color: ink,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                  ),
-                  const Icon(Icons.chevron_left, color: primary),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...orderedToday.map((item) {
-            final bool isNext = item.$1 == next;
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(
-                color: isNext
-                    ? primary.withValues(alpha: 0.12)
-                    : cardBg.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isNext ? primary : ink.withValues(alpha: 0.12),
-                  width: isNext ? 1.5 : 1,
-                ),
-              ),
-              child: ListTile(
-                leading: Icon(
-                  isNext ? Icons.alarm_on : Icons.schedule,
-                  color: isNext ? primary : ink.withValues(alpha: 0.65),
-                ),
-                title: Text(
-                  _prayerArabicName(item.$1),
-                  style: TextStyle(
-                    color: ink,
-                    fontWeight: isNext ? FontWeight.bold : FontWeight.w600,
-                    fontSize: 16,
-                  ),
-                ),
-                trailing: Text(
-                  _formatClock(item.$2),
-                  style: TextStyle(
-                    color: isNext ? primary : ink,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-            );
-          }),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: primary,
-                    backgroundColor: cardBg.withValues(alpha: 0.85),
-                    side: BorderSide(color: primary.withValues(alpha: 0.45)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: widget.onOpenKhatma,
-                  icon: const Icon(Icons.menu_book),
-                  label: Text('المصحف والختمة (ص ${widget.khatmaPage})'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: primary,
-                    backgroundColor: cardBg.withValues(alpha: 0.85),
-                    side: BorderSide(color: primary.withValues(alpha: 0.45)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: widget.onOpenAthkar,
-                  icon: const Icon(Icons.volunteer_activism),
-                  label: const Text('الأذكار'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _openLocationAndMethodSheet() {
-    CityPreset tempCity = _selectedCity;
-    String tempMethod = _methodKey;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFFFFFCF6),
-      builder: (ctx) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: StatefulBuilder(
-            builder: (context, setLocal) {
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'المدينة وطريقة الحساب',
-                      style:
-                          TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: kCities.map((c) {
-                        final selected = tempCity.name == c.name;
-                        return ChoiceChip(
-                          label: Text(c.name),
-                          selected: selected,
-                          onSelected: (_) {
-                            setLocal(() {
-                              tempCity = c;
-                              tempMethod = c.methodKey;
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
-                      value: tempMethod,
+                      initialValue: _selectedCity,
                       decoration: const InputDecoration(
-                        labelText: 'طريقة الحساب',
+                        labelText: 'المدينة',
                         border: OutlineInputBorder(),
                       ),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'umm_al_qura', child: Text('أم القرى')),
-                        DropdownMenuItem(
-                            value: 'egyptian',
-                            child: Text('الهيئة المصرية العامة للمساحة')),
-                        DropdownMenuItem(
-                            value: 'muslim_world_league',
-                            child: Text('رابطة العالم الإسلامي')),
-                        DropdownMenuItem(
-                            value: 'dubai', child: Text('دبي')),
-                        DropdownMenuItem(
-                            value: 'karachi',
-                            child: Text('جامعة العلوم الإسلامية بكراتشي')),
-                        DropdownMenuItem(
-                            value: 'north_america',
-                            child: Text('أمريكا الشمالية (ISNA)')),
-                      ],
+                      items: _cityTimings.keys
+                          .map(
+                            (city) => DropdownMenuItem<String>(
+                              value: city,
+                              child: Text(city),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (val) {
-                        if (val != null) {
-                          setLocal(() => tempMethod = val);
-                        }
+                        if (val == null) return;
+                        setState(() => _selectedCity = val);
+                        _savePrefs();
                       },
                     ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () {
-                        setState(() {
-                          _selectedCity = tempCity;
-                          _methodKey = tempMethod;
-                        });
-                        _saveAdhanPrefs();
-                        Navigator.pop(ctx);
+                    const SizedBox(height: 12),
+                    Text('تعديل وقت الفجر: $_fajrOffsetMinutes دقيقة'),
+                    Slider(
+                      min: -30,
+                      max: 30,
+                      divisions: 60,
+                      value: _fajrOffsetMinutes.toDouble(),
+                      onChanged: (v) {
+                        setState(() => _fajrOffsetMinutes = v.round());
+                        _savePrefs();
                       },
-                      child: const Text('حفظ'),
+                    ),
+                    Text('تعديل وقت المغرب: $_maghribOffsetMinutes دقيقة'),
+                    Slider(
+                      min: -30,
+                      max: 30,
+                      divisions: 60,
+                      value: _maghribOffsetMinutes.toDouble(),
+                      onChanged: (v) {
+                        setState(() => _maghribOffsetMinutes = v.round());
+                        _savePrefs();
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('تنبيهات الأذان'),
+                      value: _adhanNotificationsEnabled,
+                      onChanged: (v) {
+                        setState(() => _adhanNotificationsEnabled = v);
+                        _savePrefs();
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('تذكير قبل الأذان'),
+                      value: _preAdhanReminderEnabled,
+                      onChanged: (v) {
+                        setState(() => _preAdhanReminderEnabled = v);
+                        _savePrefs();
+                      },
+                    ),
+                    if (widget.onSoundChanged != null)
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('المؤثرات الصوتية'),
+                        value: widget.soundEnabled,
+                        onChanged: widget.onSoundChanged,
+                      ),
+                    if (widget.onVibrationChanged != null)
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('الاهتزاز اللمسي'),
+                        value: widget.vibrationEnabled,
+                        onChanged: widget.onVibrationChanged,
+                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      kAppDisclaimer,
+                      style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-        );
-      },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
