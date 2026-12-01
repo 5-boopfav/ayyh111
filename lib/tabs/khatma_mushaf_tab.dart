@@ -34,6 +34,7 @@ class KhatmaMushafTab extends StatefulWidget {
 class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     with SingleTickerProviderStateMixin {
   static const int totalPages = 604;
+  static const int _curveSlices = 14;
 
   static const Color _softBookmarkRed = Color(0xFFC94A4A);
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
@@ -299,7 +300,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
       _flipController
           .animateTo(
         1.0,
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
       )
           .then((_) {
@@ -312,7 +313,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
       _flipController
           .animateTo(
         0.0,
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
       )
           .then((_) {
@@ -359,105 +360,255 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     );
   }
 
-  Widget _buildLandscapeSpread(
-    int rightPage,
-    int? leftPage,
-    PageThemePalette palette,
-  ) {
+  Widget _buildCenterSpineDivider(PageThemePalette palette) {
+    return Container(
+      width: 6,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Colors.black.withValues(alpha: 0.16),
+            palette.outerFrame.withValues(alpha: 0.55),
+            Colors.black.withValues(alpha: 0.20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // كتاب مفتوح بجنب يمين وشمال مع ورقة واحدة تنقلب في المنتصف
+  Widget _buildLandscapeBookStage({
+    required int rightPage,
+    required int? leftPage,
+    required int? flippingFrontPage,
+    required int? flippingBackPage,
+    required double flipP,
+    required double width,
+    required double height,
+    required PageThemePalette palette,
+  }) {
+    final double halfW = (width - 6) * 0.5;
+    final double clampedP = flipP.clamp(0.0, 1.0);
+    final double lift = math.sin(clampedP * math.pi);
+    final bool hasFlippingLeaf =
+        flippingFrontPage != null && flippingBackPage != null && clampedP > 0.001;
+
+    final double leafAngle = math.pi * clampedP;
+    final bool showBack = clampedP >= 0.5;
+    final double topPull = (1.0 - _pullRatioY).clamp(0.1, 0.95);
+    final double bendY =
+        (_turningForward ? -1.0 : 1.0) * height * 0.025 * lift * topPull;
+
     return Container(
       color: palette.background,
-      child: Row(
-        textDirection: TextDirection.rtl,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Expanded(
-            child: _buildSingleSheet(rightPage, palette),
+          Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              // الجنب اليمين الثابت
+              SizedBox(
+                width: halfW,
+                height: height,
+                child: _buildSingleSheet(rightPage, palette),
+              ),
+              _buildCenterSpineDivider(palette),
+              // الجنب الشمال الثابت
+              SizedBox(
+                width: halfW,
+                height: height,
+                child: leftPage != null
+                    ? _buildSingleSheet(leftPage, palette)
+                    : Container(color: palette.paper),
+              ),
+            ],
           ),
-          Container(
-            width: 3,
-            color: palette.outerFrame.withValues(alpha: 0.45),
-          ),
-          Expanded(
-            child: leftPage != null
-                ? _buildSingleSheet(leftPage, palette)
-                : Container(color: palette.paper),
-          ),
+          // ظل على الجنب الأيسر أثناء مرور الورقة الوسطية فوقه
+          if (hasFlippingLeaf)
+            Positioned(
+              left: 0,
+              top: 0,
+              width: halfW,
+              height: height,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: (0.22 * lift).clamp(0.0, 0.28)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          // الورقة المنفردة التي تنقلب في المنتصف حول محور التجليد الوسطي
+          if (hasFlippingLeaf)
+            Positioned(
+              right: halfW + 3,
+              top: 0,
+              width: halfW,
+              height: height,
+              child: Transform(
+                alignment: Alignment.centerLeft,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0013)
+                  ..translate(0.0, bendY, 18.0 * lift)
+                  ..rotateY(leafAngle),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    showBack
+                        ? Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.identity()
+                              ..scale(-1.0, 1.0, 1.0),
+                            child: _buildSingleSheet(flippingBackPage, palette),
+                          )
+                        : _buildSingleSheet(flippingFrontPage, palette),
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [
+                              Colors.black.withValues(
+                                  alpha: (0.24 * lift).clamp(0.0, 0.30)),
+                              Colors.white.withValues(
+                                  alpha: (0.14 * lift).clamp(0.0, 0.18)),
+                              Colors.black.withValues(
+                                  alpha: (0.14 * lift).clamp(0.0, 0.18)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildPageView(
-      int pageNumber, PageThemePalette palette, bool isLandscape) {
-    if (!isLandscape) {
-      return _buildSingleSheet(pageNumber, palette);
-    }
-    final int right =
-        pageNumber.isOdd ? pageNumber : (pageNumber - 1).clamp(1, totalPages);
-    final int? left = right + 1 <= totalPages ? right + 1 : null;
-    return _buildLandscapeSpread(right, left, palette);
-  }
-
-  Widget _buildPhysicalTwoSidedLeaf({
+  Widget _buildCurvedTwoSidedLeaf({
     required int frontPage,
     required int backPage,
     required double p,
     required double width,
     required double height,
     required PageThemePalette palette,
-    required bool isLandscape,
   }) {
     final double clampedP = p.clamp(0.0, 1.0);
-    final double lift = math.sin(clampedP * math.pi);
+    final double flexAmount = math.sin(clampedP * math.pi);
+    final double sliceW = width / _curveSlices;
+    final double topPull = (1.0 - _pullRatioY).clamp(0.1, 0.95);
+    final double verticalBend =
+        (_turningForward ? -1.0 : 1.0) * height * 0.032 * flexAmount * topPull;
 
-    final double theta = math.pi * clampedP;
-    final bool showBackFace = clampedP >= 0.5;
+    final List<Widget> sliceWidgets = List.generate(_curveSlices, (i) {
+      final double u = (i + 0.5) / _curveSlices;
 
-    final double topFactor = (1.0 - _pullRatioY).clamp(0.1, 0.95);
-    final double angleZ = (_turningForward ? -0.14 : 0.14) * lift * topFactor;
-    final double shiftX = width * 0.22 * lift;
-    final double shiftY = height * 0.02 * lift;
+      final double baseAngle = math.pi * clampedP;
+      final double edgeCurl =
+          math.pow(u, 1.35).toDouble() * 0.52 * flexAmount;
+      final double sliceAngle = (baseAngle + edgeCurl).clamp(0.0, math.pi * 1.15);
 
-    final Matrix4 leafTransform = Matrix4.identity()
-      ..setEntry(3, 2, 0.0011)
-      ..translate(shiftX, shiftY, 0.0)
-      ..rotateY(-theta)
-      ..rotateZ(angleZ);
+      final double archLiftZ =
+          math.sin(u * math.pi * 0.78) * 34.0 * flexAmount;
+      final double archLiftY =
+          -math.pow(u, 1.25).toDouble() * height * 0.028 * flexAmount +
+              verticalBend * u;
 
-    final Widget faceWidget = showBackFace
-        ? Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()..scale(-1.0, 1.0, 1.0),
-            child: _buildPageView(backPage, palette, isLandscape),
-          )
-        : _buildPageView(frontPage, palette, isLandscape);
+      final bool isBackFace = sliceAngle >= math.pi * 0.5;
+      final int displayPage = isBackFace ? backPage : frontPage;
 
-    return Transform(
-      alignment: Alignment.centerRight,
-      transform: leafTransform,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          faceWidget,
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    Colors.black
-                        .withValues(alpha: (0.28 * lift).clamp(0.0, 0.34)),
-                    Colors.white
-                        .withValues(alpha: (0.14 * lift).clamp(0.0, 0.18)),
-                    Colors.black
-                        .withValues(alpha: (0.14 * lift).clamp(0.0, 0.18)),
-                  ],
-                  stops: const [0.0, 0.45, 1.0],
+      final double curveShade =
+          (math.sin(u * math.pi) * 0.22 * flexAmount +
+                  (isBackFace ? 0.08 * flexAmount : 0.0))
+              .clamp(0.0, 0.34);
+      final double creaseHighlight =
+          (math.exp(-math.pow((u - 0.72) * 5.0, 2)) * 0.16 * flexAmount)
+              .clamp(0.0, 0.20);
+
+      final Matrix4 sliceMatrix = Matrix4.identity()
+        ..setEntry(3, 2, 0.0014)
+        ..translate(0.0, archLiftY, archLiftZ)
+        ..rotateY(-sliceAngle);
+
+      final Widget fullFace = isBackFace
+          ? Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()..scale(-1.0, 1.0, 1.0),
+              child: _buildSingleSheet(displayPage, palette),
+            )
+          : _buildSingleSheet(displayPage, palette);
+
+      return Positioned(
+        left: i * sliceW,
+        top: 0,
+        width: sliceW + 0.8,
+        height: height,
+        child: Transform(
+          alignment: Alignment.centerRight,
+          transform: sliceMatrix,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topLeft,
+              minWidth: width,
+              maxWidth: width,
+              minHeight: height,
+              maxHeight: height,
+              child: Transform.translate(
+                offset: Offset(-i * sliceW, 0),
+                child: SizedBox(
+                  width: width,
+                  height: height,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      fullFace,
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: curveShade),
+                                Colors.white.withValues(alpha: creaseHighlight),
+                                Colors.black.withValues(
+                                    alpha: (curveShade * 0.85)
+                                        .clamp(0.0, 0.32)),
+                              ],
+                              stops: const [0.0, 0.5, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ],
+        ),
+      );
+    });
+
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: sliceWidgets,
       ),
     );
   }
@@ -500,6 +651,29 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
           final int underPage = _turningForward ? nextPage : _currentPage;
           final double lift = math.sin(_flipProgress * math.pi);
 
+          final int spreadRight = _currentPage.isOdd
+              ? _currentPage
+              : (_currentPage - 1).clamp(1, totalPages);
+          final int? spreadLeft =
+              spreadRight + 1 <= totalPages ? spreadRight + 1 : null;
+          final int? nextLeft =
+              spreadLeft != null && spreadLeft + 1 <= totalPages
+                  ? spreadLeft + 1
+                  : null;
+          final int? prevRight =
+              spreadRight > 1 ? (spreadRight - 2).clamp(1, totalPages) : null;
+
+          final int displayRightPage = activeTurn && _turningForward
+              ? (nextLeft ?? spreadRight)
+              : (activeTurn && !_turningForward && prevRight != null
+                  ? prevRight
+                  : spreadRight);
+          final int? displayLeftPage = activeTurn && _turningForward
+              ? nextLeft
+              : (activeTurn && !_turningForward
+                  ? spreadRight
+                  : spreadLeft);
+
           return Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: _onPointerDown,
@@ -518,39 +692,58 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _buildPageView(
-                    activeTurn ? underPage : _currentPage,
-                    palette,
-                    isLandscape,
-                  ),
-                  if (activeTurn)
-                    IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              Colors.black.withValues(
-                                alpha: (0.26 * lift).clamp(0.0, 0.32),
-                              ),
-                              Colors.transparent,
-                            ],
-                            stops: const [0.0, 0.5],
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (activeTurn)
-                    _buildPhysicalTwoSidedLeaf(
-                      frontPage: leafFrontPage,
-                      backPage: leafBackPage,
-                      p: effectiveLeafProgress,
+                  if (isLandscape)
+                    _buildLandscapeBookStage(
+                      rightPage: displayRightPage,
+                      leftPage: displayLeftPage,
+                      flippingFrontPage: activeTurn
+                          ? (_turningForward ? spreadRight : prevRight)
+                          : null,
+                      flippingBackPage: activeTurn
+                          ? (_turningForward ? spreadLeft : spreadRight)
+                          : null,
+                      flipP: activeTurn
+                          ? (_turningForward
+                              ? _flipProgress
+                              : (1.0 - _flipProgress))
+                          : 0.0,
                       width: width,
                       height: height,
                       palette: palette,
-                      isLandscape: isLandscape,
+                    )
+                  else ...[
+                    _buildSingleSheet(
+                      activeTurn ? underPage : _currentPage,
+                      palette,
                     ),
+                    if (activeTurn)
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Colors.black.withValues(
+                                  alpha: (0.28 * lift).clamp(0.0, 0.34),
+                                ),
+                                Colors.transparent,
+                              ],
+                              stops: const [0.0, 0.55],
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (activeTurn)
+                      _buildCurvedTwoSidedLeaf(
+                        frontPage: leafFrontPage,
+                        backPage: leafBackPage,
+                        p: effectiveLeafProgress,
+                        width: width,
+                        height: height,
+                        palette: palette,
+                      ),
+                  ],
                   if (hasBookmarkOnCurrent)
                     _RedBookmarkCordOverlay(
                       pageHeight: height,
