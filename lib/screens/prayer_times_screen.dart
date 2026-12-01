@@ -19,12 +19,10 @@ enum _Madhab {
 class _CityPreset {
   final String name;
   final List<String> baseTimings;
-  final int hanafiAsrExtraMinutes;
 
   const _CityPreset({
     required this.name,
     required this.baseTimings,
-    this.hanafiAsrExtraMinutes = 55,
   });
 }
 
@@ -36,6 +34,8 @@ class PrayerTimesScreen extends StatefulWidget {
 }
 
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
+  static const int _hanafiAsrExtraMinutes = 55;
+
   static const List<_CityPreset> _cities = <_CityPreset>[
     _CityPreset(
       name: 'الرياض',
@@ -110,7 +110,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         minute,
       );
       if (prayers[i] == _Prayer.asr && _madhab == _Madhab.hanafi) {
-        dt = dt.add(Duration(minutes: city.hanafiAsrExtraMinutes));
+        dt = dt.add(const Duration(minutes: _hanafiAsrExtraMinutes));
       }
       map[prayers[i]] = dt;
     }
