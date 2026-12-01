@@ -358,11 +358,6 @@ class _AdhanHomeTabState extends State<AdhanHomeTab> {
                         value: widget.vibrationEnabled,
                         onChanged: widget.onVibrationChanged,
                       ),
-                    const SizedBox(height: 6),
-                    Text(
-                      kAppDisclaimer,
-                      style: theme.textTheme.bodySmall,
-                    ),
                   ],
                 ),
               ),
