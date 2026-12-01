@@ -98,19 +98,28 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
   void _syncTurnableToPage(int page, {required bool animate}) {
     final int targetIndex = (page - 1).clamp(0, totalPages - 1);
-    if (targetIndex == _lastSyncedPageIndex) return;
+    final int previousIndex = _lastSyncedPageIndex;
+    if (targetIndex == previousIndex) return;
+
     _isProgrammaticJump = true;
     _lastSyncedPageIndex = targetIndex;
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_flipController.hasClients) {
-        if (animate) {
-          _flipController.flipToPage(targetIndex);
+      try {
+        final int delta = targetIndex - previousIndex;
+        if (animate && delta == 1) {
+          _flipController.nextPage();
+        } else if (animate && delta == -1) {
+          _flipController.previousPage();
         } else {
           _flipController.goToPage(targetIndex);
         }
+      } catch (_) {
+        // يتجنب أي استدعاء مبكر قبل ارتباط المتحكم بالواجهة
+      } finally {
+        _isProgrammaticJump = false;
       }
-      _isProgrammaticJump = false;
     });
   }
 
@@ -321,7 +330,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     pageViewMode:
                         isLandscape ? PageViewMode.double : PageViewMode.single,
                     onPageChanged: _handleTurnablePageChanged,
-                    settings: const FlipSettings(
+                    settings: FlipSettings(
                       flippingTime: 360,
                       swipeDistance: 70.0,
                       cornerTriggerAreaSize: 0.16,
@@ -330,7 +339,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                       enableEasing: true,
                       enableInertia: true,
                     ),
-                    pageBuilder: (context, pageIndex, constraints) {
+                    builder: (context, pageIndex, pageConstraints) {
                       final int pageNumber =
                           (pageIndex + 1).clamp(1, totalPages);
                       return _buildSingleSheet(pageNumber, palette);
