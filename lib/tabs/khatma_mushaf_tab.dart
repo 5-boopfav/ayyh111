@@ -41,6 +41,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
   late final PageFlipController _flipController;
   int _lastSyncedPageIndex = 0;
+  int _turnableResetCounter = 0;
   bool _isProgrammaticJump = false;
 
   int _currentPage = 1;
@@ -101,25 +102,41 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final int previousIndex = _lastSyncedPageIndex;
     if (targetIndex == previousIndex) return;
 
-    _isProgrammaticJump = true;
+    final int delta = targetIndex - previousIndex;
     _lastSyncedPageIndex = targetIndex;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        final int delta = targetIndex - previousIndex;
-        if (animate && delta == 1) {
+    if (animate && delta == 1) {
+      _isProgrammaticJump = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        try {
           _flipController.nextPage();
-        } else if (animate && delta == -1) {
-          _flipController.previousPage();
-        } else {
-          _flipController.goToPage(targetIndex);
+        } catch (_) {
+          // يتجنب أي استدعاء مبكر قبل ارتباط المتحكم بالواجهة
+        } finally {
+          _isProgrammaticJump = false;
         }
-      } catch (_) {
-        // يتجنب أي استدعاء مبكر قبل ارتباط المتحكم بالواجهة
-      } finally {
-        _isProgrammaticJump = false;
-      }
+      });
+      return;
+    }
+
+    if (animate && delta == -1) {
+      _isProgrammaticJump = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        try {
+          _flipController.previousPage();
+        } catch (_) {
+          // يتجنب أي استدعاء مبكر قبل ارتباط المتحكم بالواجهة
+        } finally {
+          _isProgrammaticJump = false;
+        }
+      });
+      return;
+    }
+
+    setState(() {
+      _turnableResetCounter++;
     });
   }
 
@@ -324,6 +341,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   width: width,
                   height: height,
                   child: TurnablePage(
+                    key: ValueKey('turnable_${_currentPage}_$_turnableResetCounter'),
                     pageCount: totalPages,
                     controller: _flipController,
                     textDirection: TextDirection.rtl,
@@ -340,8 +358,10 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                       enableInertia: true,
                     ),
                     builder: (context, pageIndex, pageConstraints) {
-                      final int pageNumber =
-                          (pageIndex + 1).clamp(1, totalPages);
+                      final int actualIndex = pageIndex == 0
+                          ? (_currentPage - 1).clamp(0, totalPages - 1)
+                          : pageIndex.clamp(0, totalPages - 1);
+                      final int pageNumber = (actualIndex + 1).clamp(1, totalPages);
                       return _buildSingleSheet(pageNumber, palette);
                     },
                   ),
