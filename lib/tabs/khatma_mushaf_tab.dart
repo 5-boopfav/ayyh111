@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:turnable_page/turnable_page.dart';
 
 import '../data/app_data.dart';
 import '../main.dart';
@@ -31,16 +32,16 @@ class KhatmaMushafTab extends StatefulWidget {
   State<KhatmaMushafTab> createState() => _KhatmaMushafTabState();
 }
 
-class _KhatmaMushafTabState extends State<KhatmaMushafTab>
-    with SingleTickerProviderStateMixin {
+class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const int totalPages = 604;
-  static const int _curveSlices = 14;
 
   static const Color _softBookmarkRed = Color(0xFFC94A4A);
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
   static const Color _softBookmarkRedDark = Color(0xFF9E3434);
 
-  late final AnimationController _flipController;
+  late final PageFlipController _flipController;
+  int _lastSyncedPageIndex = 0;
+  bool _isProgrammaticJump = false;
 
   int _currentPage = 1;
   int? _bookmarkedPage;
@@ -59,25 +60,10 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
   Offset? _pointerDownPos;
   bool _movedDuringTouch = false;
 
-  bool _isDraggingSheet = false;
-  bool _turningForward = true;
-  double _flipProgress = 0.0;
-  double _dragStartX = 0.0;
-  double _pullRatioY = 0.18;
-
   @override
   void initState() {
     super.initState();
-    _flipController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-    )..addListener(() {
-        if (!_isDraggingSheet && mounted) {
-          setState(() {
-            _flipProgress = _flipController.value;
-          });
-        }
-      });
+    _flipController = PageFlipController();
     _loadState();
   }
 
@@ -95,8 +81,10 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
         savedDate == today ? (prefs.getInt('wird_read_today') ?? 0) : 0;
 
     if (!mounted) return;
+    final int loadedPage =
+        (prefs.getInt('current_page') ?? 1).clamp(1, totalPages);
     setState(() {
-      _currentPage = (prefs.getInt('current_page') ?? 1).clamp(1, totalPages);
+      _currentPage = loadedPage;
       _bookmarkedPage = prefs.getInt('bookmarked_page');
       _secondaryBookmarkPage = prefs.getInt('secondary_bookmark_page');
       _ribbonDropRatio =
@@ -111,6 +99,23 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
       _wirdReadToday = savedWird;
     });
     _notifyParent();
+    _syncTurnableToPage(loadedPage, animate: false);
+  }
+
+  void _syncTurnableToPage(int page, {required bool animate}) {
+    final int targetIndex = (page - 1).clamp(0, totalPages - 1);
+    if (targetIndex == _lastSyncedPageIndex) return;
+    _isProgrammaticJump = true;
+    _lastSyncedPageIndex = targetIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (animate) {
+        _flipController.flipToPage(targetIndex);
+      } else {
+        _flipController.goToPage(targetIndex);
+      }
+      _isProgrammaticJump = false;
+    });
   }
 
   void _notifyParent() {
@@ -163,16 +168,21 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     }
   }
 
-  void _commitPageTurn(int newPage, {required bool isForward}) {
-    final int clamped = newPage.clamp(1, totalPages);
-    if (clamped == _currentPage) return;
+  void _handleTurnablePageChanged(int leftIndex, int rightIndex) {
+    if (_isProgrammaticJump) return;
+    final int activeIndex = rightIndex >= 0
+        ? rightIndex
+        : (leftIndex >= 0 ? leftIndex : (_currentPage - 1));
+    _lastSyncedPageIndex = activeIndex.clamp(0, totalPages - 1);
+    final int newPage = (_lastSyncedPageIndex + 1).clamp(1, totalPages);
+    if (newPage == _currentPage) return;
+
+    final bool movedForward = newPage > _currentPage;
     setState(() {
-      if (isForward && clamped > _currentPage) {
+      if (movedForward) {
         _advanceWirdOnce();
       }
-      _currentPage = clamped;
-      _flipProgress = 0.0;
-      _isDraggingSheet = false;
+      _currentPage = newPage;
     });
     _saveState();
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
@@ -181,14 +191,11 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     }
   }
 
-  void _jumpToPage(int page) {
+  void _jumpToPage(int page, {bool animate = false}) {
     final int clamped = page.clamp(1, totalPages);
-    setState(() {
-      _currentPage = clamped;
-      _flipProgress = 0.0;
-      _isDraggingSheet = false;
-    });
+    setState(() => _currentPage = clamped);
     _saveState();
+    _syncTurnableToPage(clamped, animate: animate);
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
   }
 
@@ -219,7 +226,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
   void _onPointerMove(PointerMoveEvent e) {
     final start = _pointerDownPos;
     if (start == null) return;
-    if ((e.localPosition - start).distance > 12.0) {
+    if ((e.localPosition - start).distance > 14.0) {
       _movedDuringTouch = true;
       if (_showBottomBar) {
         setState(() => _showBottomBar = false);
@@ -235,93 +242,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     }
     _pointerDownPos = null;
     _movedDuringTouch = false;
-  }
-
-  void _onSheetDragStart(DragStartDetails details, double height) {
-    if (_flipController.isAnimating) {
-      _flipController.stop();
-    }
-    setState(() {
-      _isDraggingSheet = true;
-      _dragStartX = details.globalPosition.dx;
-      _pullRatioY = height > 0
-          ? (details.globalPosition.dy / height).clamp(0.05, 0.95)
-          : 0.18;
-      _flipProgress = 0.0;
-    });
-  }
-
-  void _onSheetDragUpdate(
-    DragUpdateDetails details,
-    double width,
-    double height,
-  ) {
-    if (!_isDraggingSheet || width <= 0) return;
-    final double dx = details.globalPosition.dx - _dragStartX;
-    final double ratioY = height > 0
-        ? (details.globalPosition.dy / height).clamp(0.05, 0.95)
-        : 0.18;
-
-    if (dx > 0 && _currentPage < totalPages) {
-      setState(() {
-        _turningForward = true;
-        _pullRatioY = ratioY;
-        _flipProgress = (dx / (width * 0.85)).clamp(0.0, 1.0);
-      });
-    } else if (dx < 0 && _currentPage > 1) {
-      setState(() {
-        _turningForward = false;
-        _pullRatioY = ratioY;
-        _flipProgress = (-dx / (width * 0.85)).clamp(0.0, 1.0);
-      });
-    } else {
-      setState(() => _flipProgress = 0.0);
-    }
-  }
-
-  void _onSheetDragEnd(DragEndDetails details) {
-    if (!_isDraggingSheet) return;
-    _isDraggingSheet = false;
-
-    final int targetPage = _turningForward
-        ? (_currentPage + 1).clamp(1, totalPages)
-        : (_currentPage - 1).clamp(1, totalPages);
-
-    if (targetPage == _currentPage) {
-      _flipController.animateTo(0.0, curve: Curves.easeOutCubic);
-      return;
-    }
-
-    final double velocity = (details.primaryVelocity ?? 0.0).abs();
-    final bool completeTurn = _flipProgress >= 0.38 || velocity > 700;
-
-    if (completeTurn) {
-      _flipController.value = _flipProgress;
-      _flipController
-          .animateTo(
-        1.0,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-      )
-          .then((_) {
-        if (!mounted) return;
-        _commitPageTurn(targetPage, isForward: _turningForward);
-        _flipController.reset();
-      });
-    } else {
-      _flipController.value = _flipProgress;
-      _flipController
-          .animateTo(
-        0.0,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-      )
-          .then((_) {
-        if (!mounted) return;
-        _flipController.reset();
-        setState(() => _flipProgress = 0.0);
-      });
-    }
   }
 
   SurahInfo _surahForPage(int page) {
@@ -360,259 +280,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     );
   }
 
-  Widget _buildCenterSpineDivider(PageThemePalette palette) {
-    return Container(
-      width: 6,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [
-            Colors.black.withValues(alpha: 0.16),
-            palette.outerFrame.withValues(alpha: 0.55),
-            Colors.black.withValues(alpha: 0.20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // كتاب مفتوح بجنب يمين وشمال مع ورقة واحدة تنقلب في المنتصف
-  Widget _buildLandscapeBookStage({
-    required int rightPage,
-    required int? leftPage,
-    required int? flippingFrontPage,
-    required int? flippingBackPage,
-    required double flipP,
-    required double width,
-    required double height,
-    required PageThemePalette palette,
-  }) {
-    final double halfW = (width - 6) * 0.5;
-    final double clampedP = flipP.clamp(0.0, 1.0);
-    final double lift = math.sin(clampedP * math.pi);
-    final bool hasFlippingLeaf =
-        flippingFrontPage != null && flippingBackPage != null && clampedP > 0.001;
-
-    final double leafAngle = math.pi * clampedP;
-    final bool showBack = clampedP >= 0.5;
-    final double topPull = (1.0 - _pullRatioY).clamp(0.1, 0.95);
-    final double bendY =
-        (_turningForward ? -1.0 : 1.0) * height * 0.025 * lift * topPull;
-
-    return Container(
-      color: palette.background,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Row(
-            textDirection: TextDirection.rtl,
-            children: [
-              // الجنب اليمين الثابت
-              SizedBox(
-                width: halfW,
-                height: height,
-                child: _buildSingleSheet(rightPage, palette),
-              ),
-              _buildCenterSpineDivider(palette),
-              // الجنب الشمال الثابت
-              SizedBox(
-                width: halfW,
-                height: height,
-                child: leftPage != null
-                    ? _buildSingleSheet(leftPage, palette)
-                    : Container(color: palette.paper),
-              ),
-            ],
-          ),
-          // ظل على الجنب الأيسر أثناء مرور الورقة الوسطية فوقه
-          if (hasFlippingLeaf)
-            Positioned(
-              left: 0,
-              top: 0,
-              width: halfW,
-              height: height,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: (0.22 * lift).clamp(0.0, 0.28)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          // الورقة المنفردة التي تنقلب في المنتصف حول محور التجليد الوسطي
-          if (hasFlippingLeaf)
-            Positioned(
-              right: halfW + 3,
-              top: 0,
-              width: halfW,
-              height: height,
-              child: Transform(
-                alignment: Alignment.centerLeft,
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.0013)
-                  ..translate(0.0, bendY, 18.0 * lift)
-                  ..rotateY(leafAngle),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    showBack
-                        ? Transform(
-                            alignment: Alignment.center,
-                            transform: Matrix4.identity()
-                              ..scale(-1.0, 1.0, 1.0),
-                            child: _buildSingleSheet(flippingBackPage, palette),
-                          )
-                        : _buildSingleSheet(flippingFrontPage, palette),
-                    IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              Colors.black.withValues(
-                                  alpha: (0.24 * lift).clamp(0.0, 0.30)),
-                              Colors.white.withValues(
-                                  alpha: (0.14 * lift).clamp(0.0, 0.18)),
-                              Colors.black.withValues(
-                                  alpha: (0.14 * lift).clamp(0.0, 0.18)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCurvedTwoSidedLeaf({
-    required int frontPage,
-    required int backPage,
-    required double p,
-    required double width,
-    required double height,
-    required PageThemePalette palette,
-  }) {
-    final double clampedP = p.clamp(0.0, 1.0);
-    final double flexAmount = math.sin(clampedP * math.pi);
-    final double sliceW = width / _curveSlices;
-    final double topPull = (1.0 - _pullRatioY).clamp(0.1, 0.95);
-    final double verticalBend =
-        (_turningForward ? -1.0 : 1.0) * height * 0.032 * flexAmount * topPull;
-
-    final List<Widget> sliceWidgets = List.generate(_curveSlices, (i) {
-      final double u = (i + 0.5) / _curveSlices;
-
-      final double baseAngle = math.pi * clampedP;
-      final double edgeCurl =
-          math.pow(u, 1.35).toDouble() * 0.52 * flexAmount;
-      final double sliceAngle = (baseAngle + edgeCurl).clamp(0.0, math.pi * 1.15);
-
-      final double archLiftZ =
-          math.sin(u * math.pi * 0.78) * 34.0 * flexAmount;
-      final double archLiftY =
-          -math.pow(u, 1.25).toDouble() * height * 0.028 * flexAmount +
-              verticalBend * u;
-
-      final bool isBackFace = sliceAngle >= math.pi * 0.5;
-      final int displayPage = isBackFace ? backPage : frontPage;
-
-      final double curveShade =
-          (math.sin(u * math.pi) * 0.22 * flexAmount +
-                  (isBackFace ? 0.08 * flexAmount : 0.0))
-              .clamp(0.0, 0.34);
-      final double creaseHighlight =
-          (math.exp(-math.pow((u - 0.72) * 5.0, 2)) * 0.16 * flexAmount)
-              .clamp(0.0, 0.20);
-
-      final Matrix4 sliceMatrix = Matrix4.identity()
-        ..setEntry(3, 2, 0.0014)
-        ..translate(0.0, archLiftY, archLiftZ)
-        ..rotateY(-sliceAngle);
-
-      final Widget fullFace = isBackFace
-          ? Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()..scale(-1.0, 1.0, 1.0),
-              child: _buildSingleSheet(displayPage, palette),
-            )
-          : _buildSingleSheet(displayPage, palette);
-
-      return Positioned(
-        left: i * sliceW,
-        top: 0,
-        width: sliceW + 0.8,
-        height: height,
-        child: Transform(
-          alignment: Alignment.centerRight,
-          transform: sliceMatrix,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.topLeft,
-              minWidth: width,
-              maxWidth: width,
-              minHeight: height,
-              maxHeight: height,
-              child: Transform.translate(
-                offset: Offset(-i * sliceW, 0),
-                child: SizedBox(
-                  width: width,
-                  height: height,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      fullFace,
-                      IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: curveShade),
-                                Colors.white.withValues(alpha: creaseHighlight),
-                                Colors.black.withValues(
-                                    alpha: (curveShade * 0.85)
-                                        .clamp(0.0, 0.32)),
-                              ],
-                              stops: const [0.0, 0.5, 1.0],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    });
-
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Stack(
-        fit: StackFit.expand,
-        children: sliceWidgets,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final PageThemePalette palette = PageThemePalette.fromHueAndShade(
@@ -636,44 +303,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
           final double width = constraints.maxWidth;
           final double height = constraints.maxHeight;
 
-          final int nextPage = (_currentPage + 1).clamp(1, totalPages);
-          final int prevPage = (_currentPage - 1).clamp(1, totalPages);
-          final bool activeTurn = _flipProgress > 0.001 &&
-              ((_turningForward && nextPage != _currentPage) ||
-                  (!_turningForward && prevPage != _currentPage));
-
-          final int leafFrontPage =
-              _turningForward ? _currentPage : prevPage;
-          final int leafBackPage =
-              _turningForward ? nextPage : _currentPage;
-          final double effectiveLeafProgress =
-              _turningForward ? _flipProgress : (1.0 - _flipProgress);
-          final int underPage = _turningForward ? nextPage : _currentPage;
-          final double lift = math.sin(_flipProgress * math.pi);
-
-          final int spreadRight = _currentPage.isOdd
-              ? _currentPage
-              : (_currentPage - 1).clamp(1, totalPages);
-          final int? spreadLeft =
-              spreadRight + 1 <= totalPages ? spreadRight + 1 : null;
-          final int? nextLeft =
-              spreadLeft != null && spreadLeft + 1 <= totalPages
-                  ? spreadLeft + 1
-                  : null;
-          final int? prevRight =
-              spreadRight > 1 ? (spreadRight - 2).clamp(1, totalPages) : null;
-
-          final int displayRightPage = activeTurn && _turningForward
-              ? (nextLeft ?? spreadRight)
-              : (activeTurn && !_turningForward && prevRight != null
-                  ? prevRight
-                  : spreadRight);
-          final int? displayLeftPage = activeTurn && _turningForward
-              ? nextLeft
-              : (activeTurn && !_turningForward
-                  ? spreadRight
-                  : spreadLeft);
-
           return Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: _onPointerDown,
@@ -683,138 +312,110 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
               _pointerDownPos = null;
               _movedDuringTouch = false;
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (d) => _onSheetDragStart(d, height),
-              onHorizontalDragUpdate: (d) =>
-                  _onSheetDragUpdate(d, width, height),
-              onHorizontalDragEnd: _onSheetDragEnd,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (isLandscape)
-                    _buildLandscapeBookStage(
-                      rightPage: displayRightPage,
-                      leftPage: displayLeftPage,
-                      flippingFrontPage: activeTurn
-                          ? (_turningForward ? spreadRight : prevRight)
-                          : null,
-                      flippingBackPage: activeTurn
-                          ? (_turningForward ? spreadLeft : spreadRight)
-                          : null,
-                      flipP: activeTurn
-                          ? (_turningForward
-                              ? _flipProgress
-                              : (1.0 - _flipProgress))
-                          : 0.0,
-                      width: width,
-                      height: height,
-                      palette: palette,
-                    )
-                  else ...[
-                    _buildSingleSheet(
-                      activeTurn ? underPage : _currentPage,
-                      palette,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                SizedBox(
+                  width: width,
+                  height: height,
+                  child: TurnablePage(
+                    pageCount: totalPages,
+                    controller: _flipController,
+                    textDirection: TextDirection.rtl,
+                    pageViewMode:
+                        isLandscape ? PageViewMode.double : PageViewMode.single,
+                    pageBackgroundColor: palette.paper,
+                    pageBorderColor: palette.outerFrame.withValues(alpha: 0.35),
+                    startPageIndex: (_currentPage - 1).clamp(0, totalPages - 1),
+                    onPageChanged: _handleTurnablePageChanged,
+                    settings: const FlipSettings(
+                      flippingTime: 360,
+                      swipeDistance: 70.0,
+                      cornerTriggerAreaSize: 0.16,
+                      drawShadow: true,
+                      showCenterShadow: true,
+                      showPageEdges: true,
+                      enableEasing: true,
+                      enableInertia: true,
                     ),
-                    if (activeTurn)
-                      IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [
-                                Colors.black.withValues(
-                                  alpha: (0.28 * lift).clamp(0.0, 0.34),
-                                ),
-                                Colors.transparent,
-                              ],
-                              stops: const [0.0, 0.55],
-                            ),
-                          ),
-                        ),
+                    builder: (context, pageIndex) {
+                      final int pageNumber =
+                          (pageIndex + 1).clamp(1, totalPages);
+                      return _buildSingleSheet(pageNumber, palette);
+                    },
+                  ),
+                ),
+                if (hasBookmarkOnCurrent)
+                  _RedBookmarkCordOverlay(
+                    pageHeight: height,
+                    dropRatio: _ribbonDropRatio,
+                    onDropRatioChanged: (newRatio) {
+                      setState(() => _ribbonDropRatio = newRatio);
+                    },
+                    onDragEnd: _saveState,
+                    onTap: _toggleBookmark,
+                  ),
+                Positioned(
+                  top: 3,
+                  left: bookmarkBesideJuzLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _TopQuickChip(
+                        icon: Icons.bookmark,
+                        color: hasBookmarkOnCurrent
+                            ? _softBookmarkRed
+                            : palette.outerFrame,
+                        bgColor: palette.paper,
+                        borderColor: const Color(0xFFE67E22),
+                        tooltip: hasBookmarkOnCurrent
+                            ? 'إزالة الحبل الأحمر'
+                            : 'إنزال الحبل الأحمر',
+                        onTap: _toggleBookmark,
                       ),
-                    if (activeTurn)
-                      _buildCurvedTwoSidedLeaf(
-                        frontPage: leafFrontPage,
-                        backPage: leafBackPage,
-                        p: effectiveLeafProgress,
-                        width: width,
-                        height: height,
-                        palette: palette,
-                      ),
-                  ],
-                  if (hasBookmarkOnCurrent)
-                    _RedBookmarkCordOverlay(
-                      pageHeight: height,
-                      dropRatio: _ribbonDropRatio,
-                      onDropRatioChanged: (newRatio) {
-                        setState(() => _ribbonDropRatio = newRatio);
-                      },
-                      onDragEnd: _saveState,
-                      onTap: _toggleBookmark,
-                    ),
-                  Positioned(
-                    top: 3,
-                    left: bookmarkBesideJuzLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                      if (_bookmarkedPage != null &&
+                          !hasBookmarkOnCurrent) ...[
+                        const SizedBox(width: 2),
                         _TopQuickChip(
-                          icon: Icons.bookmark,
-                          color: hasBookmarkOnCurrent
-                              ? _softBookmarkRed
-                              : palette.outerFrame,
+                          icon: Icons.turned_in,
+                          color: _softBookmarkRed,
                           bgColor: palette.paper,
-                          borderColor: const Color(0xFFE67E22),
-                          tooltip: hasBookmarkOnCurrent
-                              ? 'إزالة الحبل الأحمر'
-                              : 'إنزال الحبل الأحمر',
-                          onTap: _toggleBookmark,
+                          borderColor: palette.outerFrame,
+                          tooltip:
+                              'الانتقال إلى الحبل الأحمر (ص $_bookmarkedPage)',
+                          onTap: () => _jumpToPage(_bookmarkedPage!),
                         ),
-                        if (_bookmarkedPage != null &&
-                            !hasBookmarkOnCurrent) ...[
-                          const SizedBox(width: 2),
-                          _TopQuickChip(
-                            icon: Icons.turned_in,
-                            color: _softBookmarkRed,
-                            bgColor: palette.paper,
-                            borderColor: palette.outerFrame,
-                            tooltip:
-                                'الانتقال إلى الحبل الأحمر (ص $_bookmarkedPage)',
-                            onTap: () => _jumpToPage(_bookmarkedPage!),
-                          ),
-                        ],
                       ],
+                    ],
+                  ),
+                ),
+                if (_showBottomBar)
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: _FloatingBottomBar(
+                      palette: palette,
+                      currentPage: _currentPage,
+                      isLandscapeSpread: isLandscape,
+                      hasSecondaryBookmark: hasSecondaryOnCurrent,
+                      secondaryBookmarkPage: _secondaryBookmarkPage,
+                      wirdRead: _wirdReadToday,
+                      wirdGoal: _dailyWirdGoalPages,
+                      onJumpPage: (p) => _jumpToPage(p, animate: false),
+                      onOpenSurahs: () => _openSurahs(palette),
+                      onOpenJuz: () => _openJuz(palette),
+                      onOpenWird: _openWird,
+                      onToggleSecondaryBookmark: _toggleSecondaryBookmark,
+                      onJumpSecondaryBookmark: _secondaryBookmarkPage == null
+                          ? null
+                          : () => _jumpToPage(_secondaryBookmarkPage!,
+                              animate: true),
+                      onOpenScale: () => _openScale(palette),
+                      onOpenTheme: () => _openThemeCustomizer(palette),
                     ),
                   ),
-                  if (_showBottomBar)
-                    Positioned(
-                      left: 8,
-                      right: 8,
-                      bottom: 8,
-                      child: _FloatingBottomBar(
-                        palette: palette,
-                        currentPage: _currentPage,
-                        isLandscapeSpread: isLandscape,
-                        hasSecondaryBookmark: hasSecondaryOnCurrent,
-                        secondaryBookmarkPage: _secondaryBookmarkPage,
-                        wirdRead: _wirdReadToday,
-                        wirdGoal: _dailyWirdGoalPages,
-                        onJumpPage: _jumpToPage,
-                        onOpenSurahs: () => _openSurahs(palette),
-                        onOpenJuz: () => _openJuz(palette),
-                        onOpenWird: _openWird,
-                        onToggleSecondaryBookmark: _toggleSecondaryBookmark,
-                        onJumpSecondaryBookmark: _secondaryBookmarkPage == null
-                            ? null
-                            : () => _jumpToPage(_secondaryBookmarkPage!),
-                        onOpenScale: () => _openScale(palette),
-                        onOpenTheme: () => _openThemeCustomizer(palette),
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
           );
         },
@@ -1025,7 +626,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
                               color: palette.ink.withValues(alpha: 0.85))),
                       onTap: () {
                         Navigator.pop(ctx);
-                        _jumpToPage(s.startPage);
+                        _jumpToPage(s.startPage, animate: true);
                       },
                     );
                   },
@@ -1078,7 +679,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
                               color: palette.ink.withValues(alpha: 0.85))),
                       onTap: () {
                         Navigator.pop(ctx);
-                        _jumpToPage(j.startPage);
+                        _jumpToPage(j.startPage, animate: true);
                       },
                     );
                   },
