@@ -2,7 +2,9 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
@@ -10,43 +12,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
           java-version: '17'
+          distribution: 'temurin'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.32.0'
           channel: 'stable'
-          flutter-version: '3.27.1'
-
-      - name: Prepare Android project
-        run: |
-          if [ ! -f "pubspec.yaml" ]; then
-            echo "Missing pubspec.yaml in root"
-            exit 1
-          fi
-          rm -rf test
-          if [ ! -d "android" ]; then
-            flutter create --platforms=android --project-name youmk_binour_allah .
-          fi
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze lib code
+      - name: Analyze project
         run: flutter analyze lib
 
-      - name: Build Debug APK
-        run: flutter build apk --debug
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+      - name: Build release APK
+        run: flutter build apk --release
