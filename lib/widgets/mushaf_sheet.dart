@@ -63,32 +63,46 @@ class MushafSingleSheet extends StatelessWidget {
                 gaplessPlayback: true,
                 errorBuilder: (context, error, stackTrace) {
                   return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.auto_stories,
-                          size: 44,
-                          color: palette.outerFrame.withValues(alpha: 0.75),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'صفحة الختمة رقم $pageNumber من 604',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: palette.ink,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_stories,
+                            size: 44,
+                            color: palette.outerFrame.withValues(alpha: 0.75),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          assetPath,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: palette.ink.withValues(alpha: 0.65),
+                          const SizedBox(height: 10),
+                          Text(
+                            'صفحة الختمة رقم $pageNumber من 604',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: palette.ink,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          Text(
+                            assetPath,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: palette.ink.withValues(alpha: 0.65),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '$error',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.red,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
