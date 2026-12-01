@@ -250,16 +250,15 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     if (start == null) return;
     if ((e.localPosition - start).distance > 14.0) {
       _movedDuringTouch = true;
-      if (_showBottomBar) {
-        setState(() => _showBottomBar = false);
-        _saveState();
-      }
     }
   }
 
   void _onPointerUp() {
     if (_pointerDownPos != null && !_movedDuringTouch) {
       setState(() => _showBottomBar = !_showBottomBar);
+      _saveState();
+    } else if (_movedDuringTouch && _showBottomBar) {
+      setState(() => _showBottomBar = false);
       _saveState();
     }
     _pointerDownPos = null;
@@ -351,8 +350,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     onPageChanged: _handleTurnablePageChanged,
                     settings: FlipSettings(
                       flippingTime: 360,
-                      swipeDistance: 70.0,
-                      cornerTriggerAreaSize: 0.16,
+                      swipeDistance: 40.0,
+                      cornerTriggerAreaSize: 0.25,
                       drawShadow: true,
                       showCenterShadow: true,
                       enableEasing: true,
