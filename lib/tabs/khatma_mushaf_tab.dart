@@ -58,10 +58,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
   Offset? _pointerDownPos;
   bool _movedDuringTouch = false;
 
-  // حالة سحب الورقة الفعلية ذات الوجهين
   bool _isDraggingSheet = false;
-  bool _turningForward = true; // true: قلب الورقة الحالية لفتح الوجه الخلفي/التالي
-  double _flipProgress = 0.0; // 0.0 = مستقرة، 1.0 = منقلبة بالكامل
+  bool _turningForward = true;
+  double _flipProgress = 0.0;
   double _dragStartX = 0.0;
   double _pullRatioY = 0.18;
 
@@ -262,16 +261,13 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
         ? (details.globalPosition.dy / height).clamp(0.05, 0.95)
         : 0.18;
 
-    // السحب من اليسار إلى اليمين يقلب الورقة الحالية لإظهار الوجه الخلفي (الصفحة التالية)
     if (dx > 0 && _currentPage < totalPages) {
       setState(() {
         _turningForward = true;
         _pullRatioY = ratioY;
         _flipProgress = (dx / (width * 0.85)).clamp(0.0, 1.0);
       });
-    }
-    // السحب من اليمين إلى اليسار يعيد الورقة السابقة إلى وجهها الأمامي
-    else if (dx < 0 && _currentPage > 1) {
+    } else if (dx < 0 && _currentPage > 1) {
       setState(() {
         _turningForward = false;
         _pullRatioY = ratioY;
@@ -390,16 +386,17 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     );
   }
 
-  Widget _buildPageView(int pageNumber, PageThemePalette palette, bool isLandscape) {
+  Widget _buildPageView(
+      int pageNumber, PageThemePalette palette, bool isLandscape) {
     if (!isLandscape) {
       return _buildSingleSheet(pageNumber, palette);
     }
-    final int right = pageNumber.isOdd ? pageNumber : (pageNumber - 1).clamp(1, totalPages);
+    final int right =
+        pageNumber.isOdd ? pageNumber : (pageNumber - 1).clamp(1, totalPages);
     final int? left = right + 1 <= totalPages ? right + 1 : null;
     return _buildLandscapeSpread(right, left, palette);
   }
 
-  // الورقة الفعلية ذات الوجهين (وجه أمامي ووجه خلفي حقيقيان)
   Widget _buildPhysicalTwoSidedLeaf({
     required int frontPage,
     required int backPage,
@@ -412,7 +409,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     final double clampedP = p.clamp(0.0, 1.0);
     final double lift = math.sin(clampedP * math.pi);
 
-    // دوران الورقة حول محور التجليد الأيمن
     final double theta = math.pi * clampedP;
     final bool showBackFace = clampedP >= 0.5;
 
@@ -427,7 +423,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
       ..rotateY(-theta)
       ..rotateZ(angleZ);
 
-    // الوجه الخلفي يُعكس أفقياً ليكون مقروءاً بشكل صحيح بعد دوران 180 درجة
     final Widget faceWidget = showBackFace
         ? Transform(
             alignment: Alignment.center,
@@ -443,7 +438,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
         fit: StackFit.expand,
         children: [
           faceWidget,
-          // ظل وانحناء على الورقة الفعلية نفسها أثناء دورانها
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -451,9 +445,12 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    Colors.black.withValues(alpha: (0.28 * lift).clamp(0.0, 0.34)),
-                    Colors.white.withValues(alpha: (0.14 * lift).clamp(0.0, 0.18)),
-                    Colors.black.withValues(alpha: (0.14 * lift).clamp(0.0, 0.18)),
+                    Colors.black
+                        .withValues(alpha: (0.28 * lift).clamp(0.0, 0.34)),
+                    Colors.white
+                        .withValues(alpha: (0.14 * lift).clamp(0.0, 0.18)),
+                    Colors.black
+                        .withValues(alpha: (0.14 * lift).clamp(0.0, 0.18)),
                   ],
                   stops: const [0.0, 0.45, 1.0],
                 ),
@@ -494,8 +491,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
               ((_turningForward && nextPage != _currentPage) ||
                   (!_turningForward && prevPage != _currentPage));
 
-          // عند التقليب للأمام: الورقة الحالية وجهها الأمامي (_currentPage) ووجهها الخلفي (nextPage)، والصفحة التي تليها من الأسفل (nextPage)
-          // عند الرجوع للخلف: الورقة السابقة تعود من الخلف إلى الأمام (وجهها الأمامي prevPage ووجهها الخلفي _currentPage)
           final int leafFrontPage =
               _turningForward ? _currentPage : prevPage;
           final int leafBackPage =
@@ -523,14 +518,11 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // الصفحة المستقرة أو الصفحة التي تظهر تحت الورقة أثناء التقليب
                   _buildPageView(
                     activeTurn ? underPage : _currentPage,
                     palette,
                     isLandscape,
                   ),
-
-                  // ظل يقع على الصفحة التحتية أسفل الورقة المرفوعة
                   if (activeTurn)
                     IgnorePointer(
                       child: DecoratedBox(
@@ -549,8 +541,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
                         ),
                       ),
                     ),
-
-                  // الورقة الفعلية ذات الوجهين أثناء قلبها
                   if (activeTurn)
                     _buildPhysicalTwoSidedLeaf(
                       frontPage: leafFrontPage,
@@ -561,7 +551,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
                       palette: palette,
                       isLandscape: isLandscape,
                     ),
-
                   if (hasBookmarkOnCurrent)
                     _RedBookmarkCordOverlay(
                       pageHeight: height,
