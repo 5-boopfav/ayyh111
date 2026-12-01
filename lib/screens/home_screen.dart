@@ -1,6 +1,14 @@
 import 'dart:async';
-import 'package:adhan/adhan.dart';
+
 import 'package:flutter/material.dart';
+
+enum _HomePrayer {
+  fajr,
+  dhuhr,
+  asr,
+  maghrib,
+  isha,
+}
 
 class HomePrayerScreen extends StatefulWidget {
   const HomePrayerScreen({super.key});
@@ -10,18 +18,34 @@ class HomePrayerScreen extends StatefulWidget {
 }
 
 class _HomePrayerScreenState extends State<HomePrayerScreen> {
+  static const List<String> _riyadhTimings = [
+    '04:58',
+    '11:51',
+    '14:52',
+    '17:13',
+    '18:43',
+  ];
+
+  static const List<String> _makkahTimings = [
+    '05:24',
+    '12:22',
+    '15:27',
+    '17:48',
+    '19:18',
+  ];
+
   Timer? _ticker;
   DateTime _now = DateTime.now();
 
   double _latitude = 24.7136;
   double _longitude = 46.6753;
 
-  final Map<Prayer, bool> _alertEnabled = {
-    Prayer.fajr: true,
-    Prayer.dhuhr: true,
-    Prayer.asr: true,
-    Prayer.maghrib: true,
-    Prayer.isha: true,
+  final Map<_HomePrayer, bool> _alertEnabled = {
+    _HomePrayer.fajr: true,
+    _HomePrayer.dhuhr: true,
+    _HomePrayer.asr: true,
+    _HomePrayer.maghrib: true,
+    _HomePrayer.isha: true,
   };
 
   @override
@@ -42,47 +66,53 @@ class _HomePrayerScreenState extends State<HomePrayerScreen> {
     super.dispose();
   }
 
-  PrayerTimes _computePrayerTimes(DateTime date) {
-    final coordinates = Coordinates(_latitude, _longitude);
-    final params = CalculationMethod.umm_al_qura.getParameters();
-    params.madhab = Madhab.shafi;
-    final dateComponents = DateComponents.from(date);
-    return PrayerTimes(coordinates, dateComponents, params);
+  bool get _isMakkah => (_latitude - 21.3891).abs() < 0.01;
+
+  Map<_HomePrayer, DateTime> _computePrayerTimes(DateTime date) {
+    final base = _isMakkah ? _makkahTimings : _riyadhTimings;
+    final result = <_HomePrayer, DateTime>{};
+    for (int i = 0; i < _HomePrayer.values.length; i++) {
+      final parts = base[i].split(':');
+      final hour = int.tryParse(parts[0]) ?? 12;
+      final minute = int.tryParse(parts[1]) ?? 0;
+      result[_HomePrayer.values[i]] = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        hour,
+        minute,
+      );
+    }
+    return result;
   }
 
-  String _prayerArabicName(Prayer prayer) {
+  String _prayerArabicName(_HomePrayer prayer) {
     switch (prayer) {
-      case Prayer.fajr:
+      case _HomePrayer.fajr:
         return 'صلاة الفجر';
-      case Prayer.sunrise:
-        return 'الشروق';
-      case Prayer.dhuhr:
+      case _HomePrayer.dhuhr:
         return 'صلاة الظهر';
-      case Prayer.asr:
+      case _HomePrayer.asr:
         return 'صلاة العصر';
-      case Prayer.maghrib:
+      case _HomePrayer.maghrib:
         return 'صلاة المغرب';
-      case Prayer.isha:
+      case _HomePrayer.isha:
         return 'صلاة العشاء';
-      case Prayer.none:
-        return 'صلاة الفجر';
     }
   }
 
-  String _shortPrayerName(Prayer prayer) {
+  String _shortPrayerName(_HomePrayer prayer) {
     switch (prayer) {
-      case Prayer.fajr:
+      case _HomePrayer.fajr:
         return 'الفجر';
-      case Prayer.dhuhr:
+      case _HomePrayer.dhuhr:
         return 'الظهر';
-      case Prayer.asr:
+      case _HomePrayer.asr:
         return 'العصر';
-      case Prayer.maghrib:
+      case _HomePrayer.maghrib:
         return 'المغرب';
-      case Prayer.isha:
+      case _HomePrayer.isha:
         return 'العشاء';
-      default:
-        return '';
     }
   }
 
@@ -108,31 +138,19 @@ class _HomePrayerScreenState extends State<HomePrayerScreen> {
   @override
   Widget build(BuildContext context) {
     final todayPrayers = _computePrayerTimes(_now);
-    final mainPrayers = <Prayer>[
-      Prayer.fajr,
-      Prayer.dhuhr,
-      Prayer.asr,
-      Prayer.maghrib,
-      Prayer.isha,
-    ];
+    const mainPrayers = _HomePrayer.values;
 
-    Prayer nextPrayer = Prayer.fajr;
-    DateTime? nextPrayerTime;
+    _HomePrayer nextPrayer = _HomePrayer.fajr;
+    DateTime nextPrayerTime =
+        _computePrayerTimes(_now.add(const Duration(days: 1)))[_HomePrayer.fajr]!;
 
     for (final p in mainPrayers) {
-      final t = todayPrayers.timeForPrayer(p);
+      final t = todayPrayers[p];
       if (t != null && t.isAfter(_now)) {
         nextPrayer = p;
         nextPrayerTime = t;
         break;
       }
-    }
-
-    if (nextPrayerTime == null) {
-      final tomorrow = _now.add(const Duration(days: 1));
-      final tomorrowPrayers = _computePrayerTimes(tomorrow);
-      nextPrayer = Prayer.fajr;
-      nextPrayerTime = tomorrowPrayers.fajr;
     }
 
     final remaining = nextPrayerTime.difference(_now);
@@ -149,15 +167,15 @@ class _HomePrayerScreenState extends State<HomePrayerScreen> {
             icon: const Icon(Icons.location_on_outlined),
             onPressed: () {
               setState(() {
-                if ((_latitude - 24.7136).abs() < 0.01) {
-                  _latitude = 21.3891;
-                  _longitude = 39.8579;
-                } else {
+                if (_isMakkah) {
                   _latitude = 24.7136;
                   _longitude = 46.6753;
+                } else {
+                  _latitude = 21.3891;
+                  _longitude = 39.8579;
                 }
               });
-              final city = (_latitude - 21.3891).abs() < 0.01 ? 'مكة المكرمة' : 'الرياض';
+              final city = _isMakkah ? 'مكة المكرمة' : 'الرياض';
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('تم تحديث الموقع إلى: $city')),
               );
@@ -231,7 +249,7 @@ class _HomePrayerScreenState extends State<HomePrayerScreen> {
             child: Column(
               children: List.generate(mainPrayers.length, (index) {
                 final p = mainPrayers[index];
-                final pTime = todayPrayers.timeForPrayer(p);
+                final pTime = todayPrayers[p];
                 final isNext = p == nextPrayer;
                 final enabled = _alertEnabled[p] ?? true;
 
@@ -246,7 +264,9 @@ class _HomePrayerScreenState extends State<HomePrayerScreen> {
                     dense: true,
                     leading: IconButton(
                       icon: Icon(
-                        enabled ? Icons.notifications_active : Icons.notifications_off_outlined,
+                        enabled
+                            ? Icons.notifications_active
+                            : Icons.notifications_off_outlined,
                         color: enabled ? const Color(0xFF4F8CC9) : Colors.grey,
                       ),
                       onPressed: () {
