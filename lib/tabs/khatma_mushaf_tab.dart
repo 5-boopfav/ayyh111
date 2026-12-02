@@ -291,15 +291,32 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     return res;
   }
 
-  Widget _buildSingleSheet(int pageNumber, PageThemePalette palette) {
-    return MushafSingleSheet(
-      pageNumber: pageNumber,
-      surahName: _surahForPage(pageNumber).name,
-      juzTitle: _juzForPage(pageNumber).title,
-      palette: palette,
-      scale: _pageScale,
-      wirdRead: _wirdReadToday,
-      wirdGoal: _dailyWirdGoalPages,
+  Widget _buildSingleSheet(
+    int pageNumber,
+    PageThemePalette palette,
+    BoxConstraints pageConstraints,
+  ) {
+    final double w = pageConstraints.maxWidth.isFinite &&
+            pageConstraints.maxWidth > 0
+        ? pageConstraints.maxWidth
+        : MediaQuery.sizeOf(context).width;
+    final double h = pageConstraints.maxHeight.isFinite &&
+            pageConstraints.maxHeight > 0
+        ? pageConstraints.maxHeight
+        : MediaQuery.sizeOf(context).height;
+
+    return SizedBox(
+      width: w,
+      height: h,
+      child: MushafSingleSheet(
+        pageNumber: pageNumber,
+        surahName: _surahForPage(pageNumber).name,
+        juzTitle: _juzForPage(pageNumber).title,
+        palette: palette,
+        scale: _pageScale,
+        wirdRead: _wirdReadToday,
+        wirdGoal: _dailyWirdGoalPages,
+      ),
     );
   }
 
@@ -364,7 +381,11 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     builder: (context, pageIndex, pageConstraints) {
                       final int pageNumber =
                           (pageIndex + 1).clamp(1, totalPages);
-                      return _buildSingleSheet(pageNumber, palette);
+                      return _buildSingleSheet(
+                        pageNumber,
+                        palette,
+                        pageConstraints,
+                      );
                     },
                   ),
                 ),
