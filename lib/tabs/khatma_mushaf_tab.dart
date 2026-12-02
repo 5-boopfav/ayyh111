@@ -59,9 +59,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   bool _showBottomBar = false;
 
   Offset? _pointerDownPos;
-  Offset? _pointerCurrentPos;
   bool _movedDuringTouch = false;
-  bool _isDraggingPage = false;
 
   @override
   void initState() {
@@ -209,9 +207,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         _advanceWirdOnce();
       }
       _currentPage = newPage;
-      _isDraggingPage = false;
-      _pointerDownPos = null;
-      _pointerCurrentPos = null;
     });
     _saveState();
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
@@ -249,22 +244,14 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
   void _onPointerDown(PointerDownEvent e) {
     _pointerDownPos = e.localPosition;
-    _pointerCurrentPos = e.localPosition;
     _movedDuringTouch = false;
-    if (_currentPage < totalPages) {
-      setState(() => _isDraggingPage = true);
-    }
   }
 
   void _onPointerMove(PointerMoveEvent e) {
     final start = _pointerDownPos;
     if (start == null) return;
-    _pointerCurrentPos = e.localPosition;
     if ((e.localPosition - start).distance > 14.0) {
       _movedDuringTouch = true;
-    }
-    if (_currentPage < totalPages) {
-      setState(() => _isDraggingPage = true);
     }
   }
 
@@ -276,12 +263,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       setState(() => _showBottomBar = false);
       _saveState();
     }
-    setState(() {
-      _pointerDownPos = null;
-      _pointerCurrentPos = null;
-      _movedDuringTouch = false;
-      _isDraggingPage = false;
-    });
+    _pointerDownPos = null;
+    _movedDuringTouch = false;
   }
 
   SurahInfo _surahForPage(int page) {
@@ -330,7 +313,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final Orientation orientation = MediaQuery.of(context).orientation;
     final bool isLandscape = orientation == Orientation.landscape;
     final bool isPortrait = !isLandscape;
-    final int nextPage = (_currentPage + 1).clamp(1, totalPages);
 
     final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
     final bool hasSecondaryOnCurrent = _secondaryBookmarkPage == _currentPage;
@@ -351,12 +333,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
             onPointerMove: _onPointerMove,
             onPointerUp: (_) => _onPointerUp(),
             onPointerCancel: (_) {
-              setState(() {
-                _pointerDownPos = null;
-                _pointerCurrentPos = null;
-                _movedDuringTouch = false;
-                _isDraggingPage = false;
-              });
+              _pointerDownPos = null;
+              _movedDuringTouch = false;
             },
             child: Stack(
               fit: StackFit.expand,
@@ -388,17 +366,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     },
                   ),
                 ),
-                if (_isDraggingPage && _currentPage < totalPages)
-                  IgnorePointer(
-                    child: _TurningNextPageSurface(
-                      width: width,
-                      height: height,
-                      isLandscape: isLandscape,
-                      startPos: _pointerDownPos,
-                      currentPos: _pointerCurrentPos,
-                      child: _buildSingleSheet(nextPage, palette),
-                    ),
-                  ),
                 if (hasBookmarkOnCurrent)
                   _RedBookmarkCordOverlay(
                     pageHeight: height,
@@ -856,63 +823,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
           ),
         );
       },
-    );
-  }
-}
-
-class _TurningNextPageSurface extends StatelessWidget {
-  final double width;
-  final double height;
-  final bool isLandscape;
-  final Offset? startPos;
-  final Offset? currentPos;
-  final Widget child;
-
-  const _TurningNextPageSurface({
-    required this.width,
-    required this.height,
-    required this.isLandscape,
-    required this.startPos,
-    required this.currentPos,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final double dx = (startPos != null && currentPos != null)
-        ? (currentPos!.dx - startPos!.dx)
-        : -width * 0.25;
-    final double progress = (dx.abs() / math.max(1.0, width * 0.65)).clamp(
-      0.08,
-      0.92,
-    );
-    final double maxFlapWidth = isLandscape ? width * 0.5 : width * 0.85;
-    final double flapWidth = (width * progress).clamp(36.0, maxFlapWidth);
-    final bool dragFromRight = dx <= 0;
-
-    return Positioned(
-      top: 0,
-      bottom: 0,
-      left: dragFromRight ? null : 0,
-      right: dragFromRight ? 0 : null,
-      width: flapWidth,
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: dragFromRight ? Alignment.centerRight : Alignment.centerLeft,
-          minWidth: width,
-          maxWidth: width,
-          minHeight: height,
-          maxHeight: height,
-          child: Transform(
-            alignment:
-                dragFromRight ? Alignment.centerRight : Alignment.centerLeft,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.001)
-              ..rotateY(dragFromRight ? -0.18 : 0.18),
-            child: child,
-          ),
-        ),
-      ),
     );
   }
 }
