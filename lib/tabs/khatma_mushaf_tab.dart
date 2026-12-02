@@ -60,6 +60,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
   Offset? _pointerDownPos;
   bool _movedDuringTouch = false;
+  double _lastViewWidth = 1.0;
+  double _lastViewHeight = 1.0;
+  bool _lastIsLandscape = false;
 
   @override
   void initState() {
@@ -242,15 +245,26 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
   }
 
+  Offset _normalizePointer(Offset raw) {
+    if (!_lastIsLandscape || _lastViewWidth <= 0 || _lastViewHeight <= 0) {
+      return raw;
+    }
+    final double naturalWidth = _lastViewHeight;
+    final double scaleX = _lastViewWidth / naturalWidth;
+    if (scaleX <= 0) return raw;
+    return Offset(raw.dx / scaleX, raw.dy);
+  }
+
   void _onPointerDown(PointerDownEvent e) {
-    _pointerDownPos = e.localPosition;
+    _pointerDownPos = _normalizePointer(e.localPosition);
     _movedDuringTouch = false;
   }
 
   void _onPointerMove(PointerMoveEvent e) {
     final start = _pointerDownPos;
     if (start == null) return;
-    if ((e.localPosition - start).distance > 14.0) {
+    final current = _normalizePointer(e.localPosition);
+    if ((current - start).distance > 14.0) {
       _movedDuringTouch = true;
     }
   }
@@ -353,10 +367,65 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
           final double turnableTop = isPortrait ? statusBarTop : 0.0;
           final double turnableHeight =
               math.max(120.0, height - turnableTop);
-          final double? portraitAspectRatio =
-              (isPortrait && width > 0 && turnableHeight > 0)
-                  ? (width / turnableHeight)
+          _lastViewWidth = width;
+          _lastViewHeight = turnableHeight;
+          _lastIsLandscape = isLandscape;
+
+          final double internalWidth =
+              isLandscape ? turnableHeight : width;
+          final double? sheetAspectRatio =
+              (internalWidth > 0 && turnableHeight > 0)
+                  ? (isPortrait
+                      ? (width / turnableHeight)
+                      : ((internalWidth * 0.5) / turnableHeight))
                   : null;
+
+          final Widget turnableCore = SizedBox(
+            width: internalWidth,
+            height: turnableHeight,
+            child: TurnablePage(
+              key: ValueKey('turnable_$_turnableResetCounter'),
+              pageCount: totalPages,
+              controller: _flipController,
+              textDirection: TextDirection.rtl,
+              pageViewMode:
+                  isLandscape ? PageViewMode.double : PageViewMode.single,
+              aspectRatio: sheetAspectRatio,
+              onPageChanged: _handleTurnablePageChanged,
+              settings: FlipSettings(
+                flippingTime: 360,
+                swipeDistance: 40.0,
+                cornerTriggerAreaSize: 0.25,
+                drawShadow: true,
+                showCenterShadow: true,
+                enableEasing: true,
+                enableInertia: true,
+              ),
+              builder: (context, pageIndex, pageConstraints) {
+                final int pageNumber =
+                    (pageIndex + 1).clamp(1, totalPages);
+                return _buildSingleSheet(
+                  pageNumber,
+                  palette,
+                  pageConstraints,
+                  internalWidth,
+                  turnableHeight,
+                  isPortrait,
+                );
+              },
+            ),
+          );
+
+          final Widget orientedTurnable = isLandscape
+              ? SizedBox(
+                  width: width,
+                  height: turnableHeight,
+                  child: FittedBox(
+                    fit: BoxFit.fill,
+                    child: turnableCore,
+                  ),
+                )
+              : turnableCore;
 
           return Listener(
             behavior: HitTestBehavior.translucent,
@@ -375,42 +444,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   left: 0,
                   right: 0,
                   height: turnableHeight,
-                  child: SizedBox(
-                    width: width,
-                    height: turnableHeight,
-                    child: TurnablePage(
-                      key: ValueKey('turnable_$_turnableResetCounter'),
-                      pageCount: totalPages,
-                      controller: _flipController,
-                      textDirection: TextDirection.rtl,
-                      pageViewMode: isLandscape
-                          ? PageViewMode.double
-                          : PageViewMode.single,
-                      aspectRatio: portraitAspectRatio,
-                      onPageChanged: _handleTurnablePageChanged,
-                      settings: FlipSettings(
-                        flippingTime: 360,
-                        swipeDistance: 40.0,
-                        cornerTriggerAreaSize: 0.25,
-                        drawShadow: true,
-                        showCenterShadow: true,
-                        enableEasing: true,
-                        enableInertia: true,
-                      ),
-                      builder: (context, pageIndex, pageConstraints) {
-                        final int pageNumber =
-                            (pageIndex + 1).clamp(1, totalPages);
-                        return _buildSingleSheet(
-                          pageNumber,
-                          palette,
-                          pageConstraints,
-                          width,
-                          turnableHeight,
-                          isPortrait,
-                        );
-                      },
-                    ),
-                  ),
+                  child: orientedTurnable,
                 ),
                 if (hasBookmarkOnCurrent)
                   _RedBookmarkCordOverlay(
