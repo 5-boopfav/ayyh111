@@ -37,75 +37,82 @@ class MushafSingleSheet extends StatelessWidget {
     final double wirdRatio =
         wirdGoal > 0 ? (wirdRead / wirdGoal).clamp(0.0, 1.0) : 0.0;
 
-    return Transform.scale(
-      scale: scale,
-      child: Container(
-        color: palette.paper,
-        child: CustomPaint(
-          painter: _OrnateMushafFramePainter(
-            outerColor: palette.outerFrame,
-            innerColor: palette.innerFrame,
-            frameFill: palette.frameFill,
-            paperColor: palette.paper,
-            accentColor: palette.accent,
-            inkColor: palette.ink,
-            surahLabel: 'سُورَةُ $surahName',
-            juzLabel: juzTitle,
-            pageLabel: toArabicIndicDigits(pageNumber),
-            wirdRatio: wirdRatio,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(17, 36, 17, 26),
-            child: SizedBox.expand(
-              child: Image.asset(
-                assetPath,
-                fit: BoxFit.fill,
-                gaplessPlayback: true,
-                errorBuilder: (context, error, stackTrace) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.auto_stories,
-                            size: 44,
-                            color: palette.outerFrame.withValues(alpha: 0.75),
+    return SizedBox.expand(
+      child: Transform.scale(
+        scale: scale,
+        child: SizedBox.expand(
+          child: ColoredBox(
+            color: palette.paper,
+            child: CustomPaint(
+              painter: _OrnateMushafFramePainter(
+                outerColor: palette.outerFrame,
+                innerColor: palette.innerFrame,
+                frameFill: palette.frameFill,
+                paperColor: palette.paper,
+                accentColor: palette.accent,
+                inkColor: palette.ink,
+                surahLabel: 'سُورَةُ $surahName',
+                juzLabel: juzTitle,
+                pageLabel: toArabicIndicDigits(pageNumber),
+                wirdRatio: wirdRatio,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(15, 34, 15, 24),
+                child: SizedBox.expand(
+                  child: Image.asset(
+                    assetPath,
+                    fit: BoxFit.fill,
+                    width: double.infinity,
+                    height: double.infinity,
+                    gaplessPlayback: true,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_stories,
+                                size: 44,
+                                color:
+                                    palette.outerFrame.withValues(alpha: 0.75),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'صفحة الختمة رقم $pageNumber من 604',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: palette.ink,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                assetPath,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: palette.ink.withValues(alpha: 0.65),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '$error',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.red,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'صفحة الختمة رقم $pageNumber من 604',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: palette.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            assetPath,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: palette.ink.withValues(alpha: 0.65),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '$error',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.red,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
           ),
