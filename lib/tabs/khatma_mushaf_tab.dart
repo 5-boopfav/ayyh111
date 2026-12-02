@@ -353,6 +353,11 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
           final double turnableTop = isPortrait ? statusBarTop : 0.0;
           final double turnableHeight =
               math.max(120.0, height - turnableTop);
+          final double? portraitAspectRatio = (isPortrait &&
+                  width > 0 &&
+                  turnableHeight > 0)
+              ? (width / turnableHeight)
+              : null;
 
           return Listener(
             behavior: HitTestBehavior.translucent,
@@ -382,11 +387,14 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                       pageViewMode: isLandscape
                           ? PageViewMode.double
                           : PageViewMode.single,
+                      aspectRatio: portraitAspectRatio,
                       onPageChanged: _handleTurnablePageChanged,
                       settings: FlipSettings(
                         flippingTime: 360,
                         swipeDistance: 40.0,
                         cornerTriggerAreaSize: 0.25,
+                        pageBackgroundColor: palette.paper,
+                        showPageEdges: false,
                         drawShadow: true,
                         showCenterShadow: true,
                         enableEasing: true,
