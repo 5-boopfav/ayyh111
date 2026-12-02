@@ -56,7 +56,12 @@ class MushafSingleSheet extends StatelessWidget {
         wirdRatio: wirdRatio,
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 22, 0, 12),
+        padding: EdgeInsets.fromLTRB(
+          0,
+          isPortrait ? 20 : 24,
+          0,
+          isPortrait ? 8 : 16,
+        ),
         child: SizedBox.expand(
           child: Image.asset(
             assetPath,
@@ -124,7 +129,7 @@ class MushafSingleSheet extends StatelessWidget {
         : SizedBox.expand(child: sheetBody);
 
     return ColoredBox(
-      color: isPortrait ? palette.frameFill : palette.paper,
+      color: palette.paper,
       child: Padding(
         padding: EdgeInsets.only(top: statusBarReserve),
         child: SizedBox.expand(child: scaledBody),
@@ -163,7 +168,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
     if (size.width <= 40 || size.height <= 40) return;
 
     const double topFrameY = 14.0;
-    const double bottomMargin = 8.0;
+    const double bottomMargin = 4.0;
     const double bandThickness = 10.0;
 
     final Rect outerRect = Rect.fromLTRB(
