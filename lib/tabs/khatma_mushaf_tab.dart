@@ -61,7 +61,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   Offset? _pointerDownPos;
   Offset? _pointerCurrentPos;
   bool _movedDuringTouch = false;
-  bool _isPortraitDragging = false;
+  bool _isDraggingPage = false;
 
   @override
   void initState() {
@@ -209,7 +209,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         _advanceWirdOnce();
       }
       _currentPage = newPage;
-      _isPortraitDragging = false;
+      _isDraggingPage = false;
       _pointerDownPos = null;
       _pointerCurrentPos = null;
     });
@@ -247,24 +247,24 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
   }
 
-  void _onPointerDown(PointerDownEvent e, bool isLandscape) {
+  void _onPointerDown(PointerDownEvent e) {
     _pointerDownPos = e.localPosition;
     _pointerCurrentPos = e.localPosition;
     _movedDuringTouch = false;
-    if (!isLandscape && _currentPage < totalPages) {
-      setState(() => _isPortraitDragging = true);
+    if (_currentPage < totalPages) {
+      setState(() => _isDraggingPage = true);
     }
   }
 
-  void _onPointerMove(PointerMoveEvent e, bool isLandscape) {
+  void _onPointerMove(PointerMoveEvent e) {
     final start = _pointerDownPos;
     if (start == null) return;
     _pointerCurrentPos = e.localPosition;
     if ((e.localPosition - start).distance > 14.0) {
       _movedDuringTouch = true;
     }
-    if (!isLandscape && _currentPage < totalPages) {
-      setState(() => _isPortraitDragging = true);
+    if (_currentPage < totalPages) {
+      setState(() => _isDraggingPage = true);
     }
   }
 
@@ -280,7 +280,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       _pointerDownPos = null;
       _pointerCurrentPos = null;
       _movedDuringTouch = false;
-      _isPortraitDragging = false;
+      _isDraggingPage = false;
     });
   }
 
@@ -330,7 +330,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final Orientation orientation = MediaQuery.of(context).orientation;
     final bool isLandscape = orientation == Orientation.landscape;
     final bool isPortrait = !isLandscape;
-    final int nextPortraitPage = (_currentPage + 1).clamp(1, totalPages);
+    final int nextPage = (_currentPage + 1).clamp(1, totalPages);
 
     final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
     final bool hasSecondaryOnCurrent = _secondaryBookmarkPage == _currentPage;
@@ -347,15 +347,15 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
           return Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (e) => _onPointerDown(e, isLandscape),
-            onPointerMove: (e) => _onPointerMove(e, isLandscape),
+            onPointerDown: _onPointerDown,
+            onPointerMove: _onPointerMove,
             onPointerUp: (_) => _onPointerUp(),
             onPointerCancel: (_) {
               setState(() {
                 _pointerDownPos = null;
                 _pointerCurrentPos = null;
                 _movedDuringTouch = false;
-                _isPortraitDragging = false;
+                _isDraggingPage = false;
               });
             },
             child: Stack(
@@ -388,16 +388,15 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     },
                   ),
                 ),
-                if (isPortrait &&
-                    _isPortraitDragging &&
-                    _currentPage < totalPages)
+                if (_isDraggingPage && _currentPage < totalPages)
                   IgnorePointer(
-                    child: _PortraitTurningNextPageSurface(
+                    child: _TurningNextPageSurface(
                       width: width,
                       height: height,
+                      isLandscape: isLandscape,
                       startPos: _pointerDownPos,
                       currentPos: _pointerCurrentPos,
-                      child: _buildSingleSheet(nextPortraitPage, palette),
+                      child: _buildSingleSheet(nextPage, palette),
                     ),
                   ),
                 if (hasBookmarkOnCurrent)
@@ -861,16 +860,18 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   }
 }
 
-class _PortraitTurningNextPageSurface extends StatelessWidget {
+class _TurningNextPageSurface extends StatelessWidget {
   final double width;
   final double height;
+  final bool isLandscape;
   final Offset? startPos;
   final Offset? currentPos;
   final Widget child;
 
-  const _PortraitTurningNextPageSurface({
+  const _TurningNextPageSurface({
     required this.width,
     required this.height,
+    required this.isLandscape,
     required this.startPos,
     required this.currentPos,
     required this.child,
@@ -885,7 +886,8 @@ class _PortraitTurningNextPageSurface extends StatelessWidget {
       0.08,
       0.92,
     );
-    final double flapWidth = (width * progress).clamp(36.0, width * 0.85);
+    final double maxFlapWidth = isLandscape ? width * 0.5 : width * 0.85;
+    final double flapWidth = (width * progress).clamp(36.0, maxFlapWidth);
     final bool dragFromRight = dx <= 0;
 
     return Positioned(
