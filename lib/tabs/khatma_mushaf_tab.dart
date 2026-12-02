@@ -59,7 +59,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   bool _showBottomBar = false;
 
   Offset? _pointerDownPos;
+  Offset? _pointerCurrentPos;
   bool _movedDuringTouch = false;
+  bool _isPortraitDragging = false;
 
   @override
   void initState() {
@@ -207,6 +209,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         _advanceWirdOnce();
       }
       _currentPage = newPage;
+      _isPortraitDragging = false;
+      _pointerDownPos = null;
+      _pointerCurrentPos = null;
     });
     _saveState();
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
@@ -242,16 +247,24 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
   }
 
-  void _onPointerDown(PointerDownEvent e) {
+  void _onPointerDown(PointerDownEvent e, bool isLandscape) {
     _pointerDownPos = e.localPosition;
+    _pointerCurrentPos = e.localPosition;
     _movedDuringTouch = false;
+    if (!isLandscape && _currentPage < totalPages) {
+      setState(() => _isPortraitDragging = true);
+    }
   }
 
-  void _onPointerMove(PointerMoveEvent e) {
+  void _onPointerMove(PointerMoveEvent e, bool isLandscape) {
     final start = _pointerDownPos;
     if (start == null) return;
+    _pointerCurrentPos = e.localPosition;
     if ((e.localPosition - start).distance > 14.0) {
       _movedDuringTouch = true;
+    }
+    if (!isLandscape && _currentPage < totalPages) {
+      setState(() => _isPortraitDragging = true);
     }
   }
 
@@ -263,8 +276,12 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       setState(() => _showBottomBar = false);
       _saveState();
     }
-    _pointerDownPos = null;
-    _movedDuringTouch = false;
+    setState(() {
+      _pointerDownPos = null;
+      _pointerCurrentPos = null;
+      _movedDuringTouch = false;
+      _isPortraitDragging = false;
+    });
   }
 
   SurahInfo _surahForPage(int page) {
@@ -317,8 +334,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
     final bool hasSecondaryOnCurrent = _secondaryBookmarkPage == _currentPage;
 
-    const double juzBoxWidth = 116.0;
-    const double bookmarkBesideJuzLeft = 22.0 + juzBoxWidth + 4.0;
+    const double juzBoxWidth = 114.0;
+    const double bookmarkBesideJuzLeft = 16.0 + juzBoxWidth + 4.0;
 
     return Scaffold(
       backgroundColor: palette.paper,
@@ -329,22 +346,20 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
           return Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: _onPointerDown,
-            onPointerMove: _onPointerMove,
+            onPointerDown: (e) => _onPointerDown(e, isLandscape),
+            onPointerMove: (e) => _onPointerMove(e, isLandscape),
             onPointerUp: (_) => _onPointerUp(),
             onPointerCancel: (_) {
-              _pointerDownPos = null;
-              _movedDuringTouch = false;
+              setState(() {
+                _pointerDownPos = null;
+                _pointerCurrentPos = null;
+                _movedDuringTouch = false;
+                _isPortraitDragging = false;
+              });
             },
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (!isLandscape && _currentPage < totalPages)
-                  SizedBox(
-                    width: width,
-                    height: height,
-                    child: _buildSingleSheet(nextPortraitPage, palette),
-                  ),
                 SizedBox(
                   width: width,
                   height: height,
@@ -372,6 +387,18 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     },
                   ),
                 ),
+                if (!isLandscape &&
+                    _isPortraitDragging &&
+                    _currentPage < totalPages)
+                  IgnorePointer(
+                    child: _PortraitTurningNextPageSurface(
+                      width: width,
+                      height: height,
+                      startPos: _pointerDownPos,
+                      currentPos: _pointerCurrentPos,
+                      child: _buildSingleSheet(nextPortraitPage, palette),
+                    ),
+                  ),
                 if (hasBookmarkOnCurrent)
                   _RedBookmarkCordOverlay(
                     pageHeight: height,
@@ -383,7 +410,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     onTap: _toggleBookmark,
                   ),
                 Positioned(
-                  top: 3,
+                  top: isPortrait ? MediaQuery.of(context).padding.top + 2 : 3,
                   left: bookmarkBesideJuzLeft,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -449,712 +476,3 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       ),
     );
   }
-
-  void _openThemeCustomizer(PageThemePalette currentPalette) {
-    double tempHue = _themeHue;
-    double tempShade = _themeShade;
-    String tempPresetId = _selectedThemeId;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: currentPalette.paper,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: StatefulBuilder(
-            builder: (context, setLocal) {
-              final livePalette = PageThemePalette.fromHueAndShade(
-                hue: tempHue,
-                shade: tempShade,
-              );
-
-              return Container(
-                color: livePalette.paper,
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'ثيم الصفحة (اللون والتدريجة)',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: livePalette.ink,
-                          ),
-                        ),
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: livePalette.background,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: livePalette.accent, width: 1.5),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: kPageThemePresets.map((preset) {
-                        final bool selected = tempPresetId == preset.id;
-                        final pCol = PageThemePalette.fromHueAndShade(
-                          hue: preset.hue,
-                          shade: preset.shade,
-                        );
-                        return ChoiceChip(
-                          selected: selected,
-                          label: Text(preset.name),
-                          selectedColor: pCol.accent.withValues(alpha: 0.22),
-                          backgroundColor: pCol.background,
-                          labelStyle: TextStyle(
-                            color: livePalette.ink,
-                            fontWeight:
-                                selected ? FontWeight.bold : FontWeight.normal,
-                          ),
-                          onSelected: (_) {
-                            setLocal(() {
-                              tempPresetId = preset.id;
-                              tempHue = preset.hue;
-                              tempShade = preset.shade;
-                            });
-                            setState(() {
-                              _selectedThemeId = preset.id;
-                              _themeHue = preset.hue;
-                              _themeShade = preset.shade;
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'اللون: ${tempHue.round()}°',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: livePalette.ink,
-                      ),
-                    ),
-                    Slider(
-                      min: 0.0,
-                      max: 360.0,
-                      value: tempHue,
-                      activeColor: livePalette.accent,
-                      onChanged: (v) {
-                        setLocal(() {
-                          tempHue = v;
-                          tempPresetId = 'custom';
-                        });
-                        setState(() {
-                          _themeHue = v;
-                          _selectedThemeId = 'custom';
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'التدريجة: ${(tempShade * 100).round()}%',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: livePalette.ink,
-                      ),
-                    ),
-                    Slider(
-                      min: 0.0,
-                      max: 1.0,
-                      divisions: 20,
-                      value: tempShade,
-                      activeColor: livePalette.accent,
-                      onChanged: (v) {
-                        setLocal(() {
-                          tempShade = v;
-                          tempPresetId = 'custom';
-                        });
-                        setState(() {
-                          _themeShade = v;
-                          _selectedThemeId = 'custom';
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: livePalette.accent,
-                          foregroundColor: Colors.white,
-                        ),
-                        onPressed: () {
-                          _saveState();
-                          Navigator.pop(ctx);
-                        },
-                        child: const Text('حفظ الثيم'),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
-
-  void _openSurahs(PageThemePalette palette) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: palette.paper,
-      builder: (ctx) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  'فهرس السور',
-                  style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: palette.ink),
-                ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: kSurahs.length,
-                  separatorBuilder: (_, __) => Divider(
-                      height: 1, color: palette.ink.withValues(alpha: 0.12)),
-                  itemBuilder: (_, i) {
-                    final s = kSurahs[i];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: palette.ink.withValues(alpha: 0.12),
-                        child: Text('${s.number}',
-                            style: TextStyle(color: palette.ink, fontSize: 13)),
-                      ),
-                      title: Text(s.name,
-                          style: TextStyle(
-                              color: palette.ink, fontWeight: FontWeight.w600)),
-                      subtitle: Text(s.revelationType,
-                          style: TextStyle(
-                              color: palette.ink.withValues(alpha: 0.68))),
-                      trailing: Text('ص ${s.startPage}',
-                          style: TextStyle(
-                              color: palette.ink.withValues(alpha: 0.85))),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _jumpToPage(s.startPage, animate: true);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _openJuz(PageThemePalette palette) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: palette.paper,
-      builder: (ctx) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  'أجزاء المصحف الثلاثون',
-                  style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: palette.ink),
-                ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: kJuzList.length,
-                  separatorBuilder: (_, __) => Divider(
-                      height: 1, color: palette.ink.withValues(alpha: 0.12)),
-                  itemBuilder: (_, i) {
-                    final j = kJuzList[i];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: palette.ink.withValues(alpha: 0.12),
-                        child: Text('${j.number}',
-                            style: TextStyle(color: palette.ink, fontSize: 13)),
-                      ),
-                      title: Text(j.title,
-                          style: TextStyle(
-                              color: palette.ink, fontWeight: FontWeight.w600)),
-                      trailing: Text('تبدأ من ص ${j.startPage}',
-                          style: TextStyle(
-                              color: palette.ink.withValues(alpha: 0.85))),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _jumpToPage(j.startPage, animate: true);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _openWird() {
-    int tempGoal = _dailyWirdGoalPages;
-    final int khatmaPercent = ((_currentPage / totalPages) * 100).round();
-    final int estimatedDays =
-        tempGoal > 0 ? ((totalPages - _currentPage) / tempGoal).ceil() : 0;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: StatefulBuilder(
-          builder: (context, setLocal) => AlertDialog(
-            title: const Text('الختمة والورد اليومي'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                    'موضع الختمة الحالي: صفحة $_currentPage من $totalPages ($khatmaPercent%)'),
-                const SizedBox(height: 4),
-                Text('الورد اليومي: $_wirdReadToday / $tempGoal صفحة'),
-                const SizedBox(height: 4),
-                Text(
-                    'الأيام المتبقية لإتمام الختمة تقريباً: $estimatedDays يوم'),
-                const SizedBox(height: 10),
-                Slider(
-                  min: 1,
-                  max: 60,
-                  divisions: 59,
-                  value: tempGoal.toDouble(),
-                  onChanged: (v) => setLocal(() => tempGoal = v.round()),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('إلغاء')),
-              FilledButton(
-                onPressed: () {
-                  setState(() {
-                    _dailyWirdGoalPages = tempGoal;
-                    if (_wirdReadToday > _dailyWirdGoalPages) {
-                      _wirdReadToday = _dailyWirdGoalPages;
-                    }
-                  });
-                  _saveState();
-                  Navigator.pop(ctx);
-                },
-                child: const Text('حفظ'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _openScale(PageThemePalette palette) {
-    double tempScale = _pageScale;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: palette.paper,
-      builder: (ctx) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: StatefulBuilder(
-            builder: (context, setLocal) => Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'حجم عرض الصفحة: ${(tempScale * 100).round()}%',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: palette.ink),
-                  ),
-                  Slider(
-                    min: 0.9,
-                    max: 1.25,
-                    divisions: 14,
-                    value: tempScale,
-                    activeColor: palette.accent,
-                    onChanged: (v) {
-                      setLocal(() => tempScale = v);
-                      setState(() => _pageScale = v);
-                    },
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: palette.accent,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () {
-                        _saveState();
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('تم'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _TopQuickChip extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final Color bgColor;
-  final Color borderColor;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _TopQuickChip({
-    required this.icon,
-    required this.color,
-    required this.bgColor,
-    required this.borderColor,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: bgColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
-          side: BorderSide(color: borderColor, width: 1.6),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(2.5),
-            child: Icon(icon, size: 15, color: color),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RedBookmarkCordOverlay extends StatelessWidget {
-  final double pageHeight;
-  final double dropRatio;
-  final ValueChanged<double> onDropRatioChanged;
-  final VoidCallback onDragEnd;
-  final VoidCallback onTap;
-
-  const _RedBookmarkCordOverlay({
-    required this.pageHeight,
-    required this.dropRatio,
-    required this.onDropRatioChanged,
-    required this.onDragEnd,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final double usableH = math.max(120.0, pageHeight);
-    final double cordLength = (usableH * dropRatio).clamp(64.0, usableH * 0.85);
-
-    return Positioned(
-      top: 0,
-      left: 72,
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: onTap,
-        onVerticalDragUpdate: (details) {
-          final double nextLength =
-              (cordLength + details.delta.dy).clamp(64.0, usableH * 0.85);
-          onDropRatioChanged((nextLength / usableH).clamp(0.14, 0.82));
-        },
-        onVerticalDragEnd: (_) => onDragEnd(),
-        child: CustomPaint(
-          size: Size(24, cordLength + 18),
-          painter: _RedCordPainter(cordLength: cordLength),
-        ),
-      ),
-    );
-  }
-}
-
-class _RedCordPainter extends CustomPainter {
-  final double cordLength;
-
-  _RedCordPainter({required this.cordLength});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const double cordWidth = 6.0;
-    final double centerX = size.width * 0.5;
-    final double leftX = centerX - cordWidth * 0.5;
-    final double rightX = centerX + cordWidth * 0.5;
-
-    final Path shadowPath = Path()
-      ..moveTo(leftX + 1.5, 0)
-      ..lineTo(rightX + 1.5, 0)
-      ..lineTo(rightX + 1.5, cordLength)
-      ..lineTo(centerX + 1.5, cordLength + 11)
-      ..lineTo(leftX + 1.5, cordLength)
-      ..close();
-
-    canvas.drawPath(
-      shadowPath,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.16)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-    );
-
-    final Paint cordPaint = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(leftX, 0),
-        Offset(rightX, 0),
-        const [
-          _KhatmaMushafTabState._softBookmarkRedDark,
-          _KhatmaMushafTabState._softBookmarkRedLight,
-          _KhatmaMushafTabState._softBookmarkRed,
-        ],
-        const [0.0, 0.45, 1.0],
-      );
-
-    final Path cordPath = Path()
-      ..moveTo(leftX, 0)
-      ..lineTo(rightX, 0)
-      ..lineTo(rightX, cordLength)
-      ..lineTo(centerX, cordLength + 11)
-      ..lineTo(leftX, cordLength)
-      ..close();
-
-    canvas.drawPath(cordPath, cordPaint);
-
-    canvas.drawCircle(
-      Offset(centerX, cordLength + 12),
-      2.5,
-      Paint()..color = _KhatmaMushafTabState._softBookmarkRedDark,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RedCordPainter oldDelegate) =>
-      oldDelegate.cordLength != cordLength;
-}
-
-class _FloatingBottomBar extends StatelessWidget {
-  final PageThemePalette palette;
-  final int currentPage;
-  final bool isLandscapeSpread;
-  final bool hasSecondaryBookmark;
-  final int? secondaryBookmarkPage;
-  final int wirdRead;
-  final int wirdGoal;
-  final ValueChanged<int> onJumpPage;
-  final VoidCallback onOpenSurahs;
-  final VoidCallback onOpenJuz;
-  final VoidCallback onOpenWird;
-  final VoidCallback onToggleSecondaryBookmark;
-  final VoidCallback? onJumpSecondaryBookmark;
-  final VoidCallback onOpenScale;
-  final VoidCallback onOpenTheme;
-
-  const _FloatingBottomBar({
-    required this.palette,
-    required this.currentPage,
-    required this.isLandscapeSpread,
-    required this.hasSecondaryBookmark,
-    required this.secondaryBookmarkPage,
-    required this.wirdRead,
-    required this.wirdGoal,
-    required this.onJumpPage,
-    required this.onOpenSurahs,
-    required this.onOpenJuz,
-    required this.onOpenWird,
-    required this.onToggleSecondaryBookmark,
-    required this.onJumpSecondaryBookmark,
-    required this.onOpenScale,
-    required this.onOpenTheme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final double ratio =
-        wirdGoal > 0 ? (wirdRead / wirdGoal).clamp(0.0, 1.0) : 0.0;
-    final int khatmaPct = ((currentPage / 604) * 100).round();
-    final String modeLabel = isLandscapeSpread ? 'صفحتان' : 'ورقة';
-
-    return Material(
-      elevation: 6,
-      color: palette.background.withValues(alpha: 0.98),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: palette.ink.withValues(alpha: 0.16)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'ص $currentPage ($modeLabel) • الختمة $khatmaPct% • الورد $wirdRead/$wirdGoal',
-                  style: TextStyle(
-                      fontSize: 11.5, color: palette.ink.withValues(alpha: 0.88)),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 4,
-                      thumbShape:
-                          const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    ),
-                    child: Slider(
-                      min: 1,
-                      max: 604,
-                      value: currentPage.toDouble().clamp(1, 604),
-                      activeColor: palette.accent,
-                      onChanged: (v) => onJumpPage(v.round()),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 4,
-                backgroundColor: palette.ink.withValues(alpha: 0.12),
-                valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
-              ),
-            ),
-            const SizedBox(height: 4),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _BarBtn(
-                    icon: Icons.menu_book_outlined,
-                    label: 'الفهرس',
-                    color: palette.ink,
-                    onTap: onOpenSurahs,
-                  ),
-                  _BarBtn(
-                    icon: Icons.grid_view_outlined,
-                    label: 'الأجزاء',
-                    color: palette.ink,
-                    onTap: onOpenJuz,
-                  ),
-                  _BarBtn(
-                    icon: Icons.track_changes_outlined,
-                    label: 'الورد',
-                    color: palette.ink,
-                    onTap: onOpenWird,
-                  ),
-                  _BarBtn(
-                    icon: hasSecondaryBookmark
-                        ? Icons.bookmark_added
-                        : Icons.bookmark_add_outlined,
-                    label: 'علامة ٢',
-                    color: hasSecondaryBookmark ? palette.accent : palette.ink,
-                    onTap: onToggleSecondaryBookmark,
-                  ),
-                  if (onJumpSecondaryBookmark != null &&
-                      secondaryBookmarkPage != null)
-                    _BarBtn(
-                      icon: Icons.my_location,
-                      label: 'ص $secondaryBookmarkPage',
-                      color: palette.accent,
-                      onTap: onJumpSecondaryBookmark!,
-                    ),
-                  _BarBtn(
-                    icon: Icons.zoom_in_outlined,
-                    label: 'الحجم',
-                    color: palette.ink,
-                    onTap: onOpenScale,
-                  ),
-                  _BarBtn(
-                    icon: Icons.palette_outlined,
-                    label: 'الثيم',
-                    color: palette.ink,
-                    onTap: onOpenTheme,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BarBtn extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _BarBtn({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 19, color: color),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 10.5, color: color)),
-          ],
-        ),
-      ),
-    );
-  }
-}
