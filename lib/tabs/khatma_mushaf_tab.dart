@@ -295,15 +295,17 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     int pageNumber,
     PageThemePalette palette,
     BoxConstraints pageConstraints,
+    double fallbackWidth,
+    double fallbackHeight,
   ) {
     final double w = pageConstraints.maxWidth.isFinite &&
             pageConstraints.maxWidth > 0
         ? pageConstraints.maxWidth
-        : MediaQuery.sizeOf(context).width;
+        : fallbackWidth;
     final double h = pageConstraints.maxHeight.isFinite &&
             pageConstraints.maxHeight > 0
         ? pageConstraints.maxHeight
-        : MediaQuery.sizeOf(context).height;
+        : fallbackHeight;
 
     return SizedBox(
       width: w,
@@ -340,7 +342,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     const double bookmarkBesideJuzLeft = 16.0 + juzBoxWidth + 4.0;
 
     return Scaffold(
-      backgroundColor: palette.paper,
+      backgroundColor: isPortrait ? palette.frameFill : palette.paper,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final double width = constraints.maxWidth;
@@ -385,6 +387,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                         pageNumber,
                         palette,
                         pageConstraints,
+                        width,
+                        height,
                       );
                     },
                   ),
