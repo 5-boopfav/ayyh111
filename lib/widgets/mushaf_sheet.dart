@@ -42,91 +42,92 @@ class MushafSingleSheet extends StatelessWidget {
         ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0)
         : 0.0;
 
-    return SizedBox.expand(
-      child: ColoredBox(
-        color: palette.paper,
-        child: Padding(
-          padding: EdgeInsets.only(top: statusBarReserve),
-          child: Transform.scale(
-            scale: scale,
+    final Widget sheetBody = CustomPaint(
+      painter: _OrnateMushafFramePainter(
+        outerColor: palette.outerFrame,
+        innerColor: palette.innerFrame,
+        frameFill: palette.frameFill,
+        paperColor: palette.paper,
+        accentColor: palette.accent,
+        inkColor: palette.ink,
+        surahLabel: 'سُورَةُ $surahName',
+        juzLabel: juzTitle,
+        pageLabel: toArabicIndicDigits(pageNumber),
+        wirdRatio: wirdRatio,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 24, 4, 16),
+        child: SizedBox.expand(
+          child: Image.asset(
+            assetPath,
+            fit: BoxFit.fill,
             alignment: Alignment.center,
-            child: SizedBox.expand(
-              child: CustomPaint(
-                painter: _OrnateMushafFramePainter(
-                  outerColor: palette.outerFrame,
-                  innerColor: palette.innerFrame,
-                  frameFill: palette.frameFill,
-                  paperColor: palette.paper,
-                  accentColor: palette.accent,
-                  inkColor: palette.ink,
-                  surahLabel: 'سُورَةُ $surahName',
-                  juzLabel: juzTitle,
-                  pageLabel: toArabicIndicDigits(pageNumber),
-                  wirdRatio: wirdRatio,
-                ),
+            width: double.infinity,
+            height: double.infinity,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) {
+              return Center(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 24, 4, 16),
-                  child: SizedBox.expand(
-                    child: Image.asset(
-                      assetPath,
-                      fit: BoxFit.fill,
-                      alignment: Alignment.center,
-                      width: double.infinity,
-                      height: double.infinity,
-                      gaplessPlayback: true,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.auto_stories,
-                                  size: 44,
-                                  color: palette.outerFrame
-                                      .withValues(alpha: 0.75),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  'صفحة الختمة رقم $pageNumber من 604',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: palette.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  assetPath,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: palette.ink.withValues(alpha: 0.65),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '$error',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.red,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.auto_stories,
+                        size: 44,
+                        color: palette.outerFrame.withValues(alpha: 0.75),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'صفحة الختمة رقم $pageNumber من 604',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: palette.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        assetPath,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: palette.ink.withValues(alpha: 0.65),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$error',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
+      ),
+    );
+
+    final Widget scaledBody = (scale - 1.0).abs() > 0.001
+        ? Transform.scale(
+            scale: scale,
+            alignment: Alignment.center,
+            child: SizedBox.expand(child: sheetBody),
+          )
+        : SizedBox.expand(child: sheetBody);
+
+    return ColoredBox(
+      color: palette.paper,
+      child: Padding(
+        padding: EdgeInsets.only(top: statusBarReserve),
+        child: SizedBox.expand(child: scaledBody),
       ),
     );
   }
