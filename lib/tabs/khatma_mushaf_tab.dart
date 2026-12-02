@@ -39,7 +39,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
   static const Color _softBookmarkRedDark = Color(0xFF9E3434);
 
-  late final PageFlipController _flipController;
+  late PageFlipController _flipController;
   int _lastSyncedPageIndex = 0;
   int _turnableResetCounter = 0;
   bool _isProgrammaticJump = false;
@@ -92,6 +92,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       _showBottomBar = prefs.getBool('show_bottom_bar') ?? false;
       _lastWirdDate = today;
       _wirdReadToday = savedWird;
+      _lastSyncedPageIndex = (loadedPage - 1).clamp(0, totalPages - 1);
     });
     _notifyParent();
     _syncTurnableToPage(loadedPage, animate: false);
@@ -100,7 +101,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   void _syncTurnableToPage(int page, {required bool animate}) {
     final int targetIndex = (page - 1).clamp(0, totalPages - 1);
     final int previousIndex = _lastSyncedPageIndex;
-    if (targetIndex == previousIndex) return;
+    if (targetIndex == previousIndex && _turnableResetCounter > 0) return;
 
     final int delta = targetIndex - previousIndex;
     _lastSyncedPageIndex = targetIndex;
@@ -136,6 +137,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     }
 
     setState(() {
+      _flipController = PageFlipController();
       _turnableResetCounter++;
     });
   }
@@ -194,7 +196,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     if (_isProgrammaticJump) return;
     final int activeIndex = rightIndex >= 0
         ? rightIndex
-        : (leftIndex >= 0 ? leftIndex : (_currentPage - 1));
+        : (leftIndex >= 0 ? leftIndex : _lastSyncedPageIndex);
     _lastSyncedPageIndex = activeIndex.clamp(0, totalPages - 1);
     final int newPage = (_lastSyncedPageIndex + 1).clamp(1, totalPages);
     if (newPage == _currentPage) return;
@@ -340,8 +342,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   width: width,
                   height: height,
                   child: TurnablePage(
-                    key: ValueKey(
-                        'turnable_${_currentPage}_$_turnableResetCounter'),
+                    key: ValueKey('turnable_$_turnableResetCounter'),
                     pageCount: totalPages,
                     controller: _flipController,
                     textDirection: TextDirection.rtl,
@@ -358,11 +359,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                       enableInertia: true,
                     ),
                     builder: (context, pageIndex, pageConstraints) {
-                      final int actualIndex = pageIndex == 0
-                          ? (_currentPage - 1).clamp(0, totalPages - 1)
-                          : pageIndex.clamp(0, totalPages - 1);
                       final int pageNumber =
-                          (actualIndex + 1).clamp(1, totalPages);
+                          (pageIndex + 1).clamp(1, totalPages);
                       return _buildSingleSheet(pageNumber, palette);
                     },
                   ),
