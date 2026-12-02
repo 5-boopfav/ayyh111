@@ -313,6 +313,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final Orientation orientation = MediaQuery.of(context).orientation;
     final bool isLandscape = orientation == Orientation.landscape;
     final bool isPortrait = !isLandscape;
+    final double statusBarTop =
+        isPortrait ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0) : 0.0;
 
     final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
     final bool hasSecondaryOnCurrent = _secondaryBookmarkPage == _currentPage;
@@ -377,7 +379,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     onTap: _toggleBookmark,
                   ),
                 Positioned(
-                  top: isPortrait ? MediaQuery.of(context).padding.top + 2 : 3,
+                  top: statusBarTop + 2,
                   left: bookmarkBesideJuzLeft,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
