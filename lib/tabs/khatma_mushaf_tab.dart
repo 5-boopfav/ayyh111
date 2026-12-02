@@ -295,17 +295,20 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     int pageNumber,
     PageThemePalette palette,
     BoxConstraints pageConstraints,
-    double fallbackWidth,
-    double fallbackHeight,
+    double containerWidth,
+    double containerHeight,
+    bool isPortrait,
   ) {
-    final double w = pageConstraints.maxWidth.isFinite &&
-            pageConstraints.maxWidth > 0
-        ? pageConstraints.maxWidth
-        : fallbackWidth;
-    final double h = pageConstraints.maxHeight.isFinite &&
-            pageConstraints.maxHeight > 0
-        ? pageConstraints.maxHeight
-        : fallbackHeight;
+    final double w = isPortrait
+        ? containerWidth
+        : (pageConstraints.maxWidth.isFinite && pageConstraints.maxWidth > 0
+            ? pageConstraints.maxWidth
+            : containerWidth);
+    final double h = isPortrait
+        ? containerHeight
+        : (pageConstraints.maxHeight.isFinite && pageConstraints.maxHeight > 0
+            ? pageConstraints.maxHeight
+            : containerHeight);
 
     return SizedBox(
       width: w,
@@ -347,6 +350,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         builder: (context, constraints) {
           final double width = constraints.maxWidth;
           final double height = constraints.maxHeight;
+          final double turnableTop = isPortrait ? statusBarTop : 0.0;
+          final double turnableHeight =
+              math.max(120.0, height - turnableTop);
 
           return Listener(
             behavior: HitTestBehavior.translucent,
@@ -360,42 +366,50 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                SizedBox(
-                  width: width,
-                  height: height,
-                  child: TurnablePage(
-                    key: ValueKey('turnable_$_turnableResetCounter'),
-                    pageCount: totalPages,
-                    controller: _flipController,
-                    textDirection: TextDirection.rtl,
-                    pageViewMode:
-                        isLandscape ? PageViewMode.double : PageViewMode.single,
-                    onPageChanged: _handleTurnablePageChanged,
-                    settings: FlipSettings(
-                      flippingTime: 360,
-                      swipeDistance: 40.0,
-                      cornerTriggerAreaSize: 0.25,
-                      drawShadow: true,
-                      showCenterShadow: true,
-                      enableEasing: true,
-                      enableInertia: true,
+                Positioned(
+                  top: turnableTop,
+                  left: 0,
+                  right: 0,
+                  height: turnableHeight,
+                  child: SizedBox(
+                    width: width,
+                    height: turnableHeight,
+                    child: TurnablePage(
+                      key: ValueKey('turnable_$_turnableResetCounter'),
+                      pageCount: totalPages,
+                      controller: _flipController,
+                      textDirection: TextDirection.rtl,
+                      pageViewMode: isLandscape
+                          ? PageViewMode.double
+                          : PageViewMode.single,
+                      onPageChanged: _handleTurnablePageChanged,
+                      settings: FlipSettings(
+                        flippingTime: 360,
+                        swipeDistance: 40.0,
+                        cornerTriggerAreaSize: 0.25,
+                        drawShadow: true,
+                        showCenterShadow: true,
+                        enableEasing: true,
+                        enableInertia: true,
+                      ),
+                      builder: (context, pageIndex, pageConstraints) {
+                        final int pageNumber =
+                            (pageIndex + 1).clamp(1, totalPages);
+                        return _buildSingleSheet(
+                          pageNumber,
+                          palette,
+                          pageConstraints,
+                          width,
+                          turnableHeight,
+                          isPortrait,
+                        );
+                      },
                     ),
-                    builder: (context, pageIndex, pageConstraints) {
-                      final int pageNumber =
-                          (pageIndex + 1).clamp(1, totalPages);
-                      return _buildSingleSheet(
-                        pageNumber,
-                        palette,
-                        pageConstraints,
-                        width,
-                        height,
-                      );
-                    },
                   ),
                 ),
                 if (hasBookmarkOnCurrent)
                   _RedBookmarkCordOverlay(
-                    pageHeight: height,
+                    pageHeight: turnableHeight,
                     dropRatio: _ribbonDropRatio,
                     onDropRatioChanged: (newRatio) {
                       setState(() => _ribbonDropRatio = newRatio);
