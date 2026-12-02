@@ -342,7 +342,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     const double bookmarkBesideJuzLeft = 16.0 + juzBoxWidth + 4.0;
 
     return Scaffold(
-      backgroundColor: isPortrait ? palette.frameFill : palette.paper,
+      backgroundColor: palette.paper,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final double width = constraints.maxWidth;
