@@ -38,17 +38,19 @@ class MushafSingleSheet extends StatelessWidget {
         wirdGoal > 0 ? (wirdRead / wirdGoal).clamp(0.0, 1.0) : 0.0;
     final bool isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;
-    final double statusBarReserve =
-        isPortrait ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0) : 0.0;
+    final double statusBarReserve = isPortrait
+        ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0)
+        : 0.0;
 
     return SizedBox.expand(
-      child: Transform.scale(
-        scale: scale,
-        child: SizedBox.expand(
-          child: ColoredBox(
-            color: palette.paper,
-            child: Padding(
-              padding: EdgeInsets.only(top: statusBarReserve),
+      child: ColoredBox(
+        color: palette.paper,
+        child: Padding(
+          padding: EdgeInsets.only(top: statusBarReserve),
+          child: Transform.scale(
+            scale: scale,
+            alignment: Alignment.center,
+            child: SizedBox.expand(
               child: CustomPaint(
                 painter: _OrnateMushafFramePainter(
                   outerColor: palette.outerFrame,
@@ -63,11 +65,12 @@ class MushafSingleSheet extends StatelessWidget {
                   wirdRatio: wirdRatio,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 24, 4, 16),
+                  padding: const EdgeInsets.fromLTRB(6, 24, 6, 16),
                   child: SizedBox.expand(
                     child: Image.asset(
                       assetPath,
-                      fit: BoxFit.fill,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.center,
                       width: double.infinity,
                       height: double.infinity,
                       gaplessPlayback: true,
