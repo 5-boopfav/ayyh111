@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tabs/adhan_tab.dart';
 import 'tabs/athkar_tab.dart';
-import 'tabs/khatma_mushaf_tab.dart';
+import 'tabs/khatma_mushaf_tab.dart' as mushaf_tab;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -247,7 +247,7 @@ class _MainThreeTabShellState extends State<MainThreeTabShell> {
               onOpenKhatma: () => setState(() => _selectedTab = 1),
               onOpenAthkar: () => setState(() => _selectedTab = 2),
             ),
-            KhatmaMushafTab(
+            mushaf_tab.KhatmaMushafTab(
               soundEnabled: _soundEnabled,
               vibrationEnabled: _vibrationEnabled,
               onProgressChanged: _syncKhatmaStats,
