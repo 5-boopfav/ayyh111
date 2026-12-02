@@ -38,9 +38,6 @@ class MushafSingleSheet extends StatelessWidget {
         wirdGoal > 0 ? (wirdRead / wirdGoal).clamp(0.0, 1.0) : 0.0;
     final bool isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;
-    final double statusBarReserve = isPortrait
-        ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0)
-        : 0.0;
 
     final Widget sheetBody = CustomPaint(
       painter: _OrnateMushafFramePainter(
@@ -130,10 +127,7 @@ class MushafSingleSheet extends StatelessWidget {
 
     return ColoredBox(
       color: palette.paper,
-      child: Padding(
-        padding: EdgeInsets.only(top: statusBarReserve),
-        child: SizedBox.expand(child: scaledBody),
-      ),
+      child: SizedBox.expand(child: scaledBody),
     );
   }
 }
