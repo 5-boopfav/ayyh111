@@ -56,7 +56,7 @@ class MushafSingleSheet extends StatelessWidget {
         wirdRatio: wirdRatio,
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 24, 4, 16),
+        padding: const EdgeInsets.fromLTRB(0, 22, 0, 12),
         child: SizedBox.expand(
           child: Image.asset(
             assetPath,
@@ -124,7 +124,7 @@ class MushafSingleSheet extends StatelessWidget {
         : SizedBox.expand(child: sheetBody);
 
     return ColoredBox(
-      color: palette.paper,
+      color: isPortrait ? palette.frameFill : palette.paper,
       child: Padding(
         padding: EdgeInsets.only(top: statusBarReserve),
         child: SizedBox.expand(child: scaledBody),
