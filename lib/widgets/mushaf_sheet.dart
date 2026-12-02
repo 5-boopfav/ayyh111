@@ -39,6 +39,8 @@ class MushafSingleSheet extends StatelessWidget {
     final bool isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;
 
+    const double horizontalSafePad = 14.0;
+
     final Widget sheetBody = CustomPaint(
       painter: _OrnateMushafFramePainter(
         outerColor: palette.outerFrame,
@@ -51,18 +53,19 @@ class MushafSingleSheet extends StatelessWidget {
         juzLabel: juzTitle,
         pageLabel: toArabicIndicDigits(pageNumber),
         wirdRatio: wirdRatio,
+        isPortrait: isPortrait,
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          0,
-          isPortrait ? 20 : 24,
-          0,
-          isPortrait ? 8 : 16,
+          isPortrait ? horizontalSafePad : 14.0,
+          isPortrait ? 22.0 : 24.0,
+          isPortrait ? horizontalSafePad : 14.0,
+          isPortrait ? 14.0 : 16.0,
         ),
         child: SizedBox.expand(
           child: Image.asset(
             assetPath,
-            fit: BoxFit.fill,
+            fit: isPortrait ? BoxFit.contain : BoxFit.fill,
             alignment: Alignment.center,
             width: double.infinity,
             height: double.infinity,
@@ -143,6 +146,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
   final String juzLabel;
   final String pageLabel;
   final double wirdRatio;
+  final bool isPortrait;
 
   _OrnateMushafFramePainter({
     required this.outerColor,
@@ -155,6 +159,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
     required this.juzLabel,
     required this.pageLabel,
     required this.wirdRatio,
+    this.isPortrait = true,
   });
 
   @override
@@ -162,13 +167,14 @@ class _OrnateMushafFramePainter extends CustomPainter {
     if (size.width <= 40 || size.height <= 40) return;
 
     const double topFrameY = 14.0;
-    const double bottomMargin = 4.0;
+    final double bottomMargin = isPortrait ? 0.0 : 4.0;
+    final double horizontalInset = isPortrait ? 0.0 : 1.0;
     const double bandThickness = 10.0;
 
     final Rect outerRect = Rect.fromLTRB(
-      1.0,
+      horizontalInset,
       topFrameY,
-      size.width - 1.0,
+      size.width - horizontalInset,
       size.height - bottomMargin,
     );
     final Rect innerRect = outerRect.deflate(bandThickness);
@@ -286,7 +292,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
     const double pageBoxW = 74.0;
     const double pageBoxH = 22.0;
     final Rect pageRect = Rect.fromCenter(
-      center: Offset(outerRect.center.dx, outerRect.bottom + 1.0),
+      center: Offset(outerRect.center.dx, outerRect.bottom - 10.0),
       width: pageBoxW,
       height: pageBoxH,
     );
@@ -477,5 +483,6 @@ class _OrnateMushafFramePainter extends CustomPainter {
       oldDelegate.surahLabel != surahLabel ||
       oldDelegate.juzLabel != juzLabel ||
       oldDelegate.pageLabel != pageLabel ||
-      oldDelegate.wirdRatio != wirdRatio;
+      oldDelegate.wirdRatio != wirdRatio ||
+      oldDelegate.isPortrait != isPortrait;
 }
