@@ -393,8 +393,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                         flippingTime: 360,
                         swipeDistance: 40.0,
                         cornerTriggerAreaSize: 0.25,
-                        pageBackgroundColor: palette.paper,
-                        showPageEdges: false,
                         drawShadow: true,
                         showCenterShadow: true,
                         enableEasing: true,
