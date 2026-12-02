@@ -62,6 +62,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   bool _movedDuringTouch = false;
   double _lastViewWidth = 1.0;
   double _lastViewHeight = 1.0;
+  double _lastScaleX = 1.0;
+  double _lastScaleY = 1.0;
   bool _lastIsLandscape = false;
 
   @override
@@ -249,10 +251,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     if (!_lastIsLandscape || _lastViewWidth <= 0 || _lastViewHeight <= 0) {
       return raw;
     }
-    final double naturalWidth = _lastViewHeight;
-    final double scaleX = _lastViewWidth / naturalWidth;
-    if (scaleX <= 0) return raw;
-    return Offset(raw.dx / scaleX, raw.dy);
+    final double sx = _lastScaleX > 0 ? _lastScaleX : 1.0;
+    final double sy = _lastScaleY > 0 ? _lastScaleY : 1.0;
+    return Offset(raw.dx / sx, raw.dy / sy);
   }
 
   void _onPointerDown(PointerDownEvent e) {
@@ -367,22 +368,32 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
           final double turnableTop = isPortrait ? statusBarTop : 0.0;
           final double turnableHeight =
               math.max(120.0, height - turnableTop);
+
+          const double horizontalStretch = 1.0;
+          const double verticalStretch = 1.0;
+
+          final double baseWidth = isLandscape ? turnableHeight : width;
+          final double baseHeight = turnableHeight;
+          final double internalWidth = baseWidth / horizontalStretch;
+          final double internalHeight = baseHeight / verticalStretch;
+
           _lastViewWidth = width;
           _lastViewHeight = turnableHeight;
+          _lastScaleX = internalWidth > 0 ? (width / internalWidth) : 1.0;
+          _lastScaleY =
+              internalHeight > 0 ? (turnableHeight / internalHeight) : 1.0;
           _lastIsLandscape = isLandscape;
 
-          final double internalWidth =
-              isLandscape ? turnableHeight : width;
           final double? sheetAspectRatio =
-              (internalWidth > 0 && turnableHeight > 0)
+              (internalWidth > 0 && internalHeight > 0)
                   ? (isPortrait
                       ? (width / turnableHeight)
-                      : ((internalWidth * 0.5) / turnableHeight))
+                      : ((internalWidth * 0.5) / internalHeight))
                   : null;
 
           final Widget turnableCore = SizedBox(
             width: internalWidth,
-            height: turnableHeight,
+            height: internalHeight,
             child: TurnablePage(
               key: ValueKey('turnable_$_turnableResetCounter'),
               pageCount: totalPages,
@@ -409,7 +420,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   palette,
                   pageConstraints,
                   internalWidth,
-                  turnableHeight,
+                  internalHeight,
                   isPortrait,
                 );
               },
