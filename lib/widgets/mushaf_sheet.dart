@@ -36,6 +36,10 @@ class MushafSingleSheet extends StatelessWidget {
     final String assetPath = 'assets/images/quran/$pageNumber.png';
     final double wirdRatio =
         wirdGoal > 0 ? (wirdRead / wirdGoal).clamp(0.0, 1.0) : 0.0;
+    final bool isPortrait =
+        MediaQuery.of(context).orientation == Orientation.portrait;
+    final double statusBarReserve =
+        isPortrait ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0) : 0.0;
 
     return SizedBox.expand(
       child: Transform.scale(
@@ -43,74 +47,77 @@ class MushafSingleSheet extends StatelessWidget {
         child: SizedBox.expand(
           child: ColoredBox(
             color: palette.paper,
-            child: CustomPaint(
-              painter: _OrnateMushafFramePainter(
-                outerColor: palette.outerFrame,
-                innerColor: palette.innerFrame,
-                frameFill: palette.frameFill,
-                paperColor: palette.paper,
-                accentColor: palette.accent,
-                inkColor: palette.ink,
-                surahLabel: 'سُورَةُ $surahName',
-                juzLabel: juzTitle,
-                pageLabel: toArabicIndicDigits(pageNumber),
-                wirdRatio: wirdRatio,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(15, 34, 15, 24),
-                child: SizedBox.expand(
-                  child: Image.asset(
-                    assetPath,
-                    fit: BoxFit.fill,
-                    width: double.infinity,
-                    height: double.infinity,
-                    gaplessPlayback: true,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.auto_stories,
-                                size: 44,
-                                color:
-                                    palette.outerFrame.withValues(alpha: 0.75),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                'صفحة الختمة رقم $pageNumber من 604',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: palette.ink,
+            child: Padding(
+              padding: EdgeInsets.only(top: statusBarReserve),
+              child: CustomPaint(
+                painter: _OrnateMushafFramePainter(
+                  outerColor: palette.outerFrame,
+                  innerColor: palette.innerFrame,
+                  frameFill: palette.frameFill,
+                  paperColor: palette.paper,
+                  accentColor: palette.accent,
+                  inkColor: palette.ink,
+                  surahLabel: 'سُورَةُ $surahName',
+                  juzLabel: juzTitle,
+                  pageLabel: toArabicIndicDigits(pageNumber),
+                  wirdRatio: wirdRatio,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 24, 4, 16),
+                  child: SizedBox.expand(
+                    child: Image.asset(
+                      assetPath,
+                      fit: BoxFit.fill,
+                      width: double.infinity,
+                      height: double.infinity,
+                      gaplessPlayback: true,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.auto_stories,
+                                  size: 44,
+                                  color: palette.outerFrame
+                                      .withValues(alpha: 0.75),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                assetPath,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: palette.ink.withValues(alpha: 0.65),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'صفحة الختمة رقم $pageNumber من 604',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: palette.ink,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                '$error',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.red,
+                                const SizedBox(height: 6),
+                                Text(
+                                  assetPath,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.ink.withValues(alpha: 0.65),
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 6),
+                                Text(
+                                  '$error',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.red,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -151,14 +158,14 @@ class _OrnateMushafFramePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.width <= 40 || size.height <= 40) return;
 
-    const double topFrameY = 16.0;
-    const double bottomMargin = 14.0;
-    const double bandThickness = 13.0;
+    const double topFrameY = 14.0;
+    const double bottomMargin = 8.0;
+    const double bandThickness = 10.0;
 
     final Rect outerRect = Rect.fromLTRB(
-      1.5,
+      1.0,
       topFrameY,
-      size.width - 1.5,
+      size.width - 1.0,
       size.height - bottomMargin,
     );
     final Rect innerRect = outerRect.deflate(bandThickness);
@@ -183,16 +190,16 @@ class _OrnateMushafFramePainter extends CustomPainter {
     final Paint heavyBorder = Paint()
       ..color = outerColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
+      ..strokeWidth = 1.6;
 
     final Paint fineBorder = Paint()
       ..color = outerColor.withValues(alpha: 0.78)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9;
+      ..strokeWidth = 0.85;
 
     canvas.drawRect(outerRect, heavyBorder);
-    canvas.drawRect(outerRect.deflate(2.4), fineBorder);
-    canvas.drawRect(innerRect.inflate(2.4), fineBorder);
+    canvas.drawRect(outerRect.deflate(2.0), fineBorder);
+    canvas.drawRect(innerRect.inflate(2.0), fineBorder);
     canvas.drawRect(innerRect, heavyBorder);
 
     _drawCornerMedallion(canvas, outerRect.topLeft, innerRect.topLeft);
@@ -211,19 +218,19 @@ class _OrnateMushafFramePainter extends CustomPainter {
       );
     }
 
-    const double cartoucheH = 26.0;
-    const double juzW = 116.0;
-    const double surahW = 120.0;
+    const double cartoucheH = 24.0;
+    const double juzW = 114.0;
+    const double surahW = 118.0;
 
     final Rect juzRect = Rect.fromLTWH(
-      outerRect.left + 20.0,
-      2.0,
+      outerRect.left + 14.0,
+      1.0,
       juzW,
       cartoucheH,
     );
     final Rect surahRect = Rect.fromLTWH(
-      outerRect.right - surahW - 20.0,
-      2.0,
+      outerRect.right - surahW - 14.0,
+      1.0,
       surahW,
       cartoucheH,
     );
@@ -232,23 +239,23 @@ class _OrnateMushafFramePainter extends CustomPainter {
       canvas: canvas,
       rect: juzRect,
       text: juzLabel,
-      fontSize: 11.5,
+      fontSize: 11.0,
     );
     _drawScallopedCartouche(
       canvas: canvas,
       rect: surahRect,
       text: surahLabel,
-      fontSize: 11.5,
+      fontSize: 11.0,
     );
 
-    final double bridgeLeft = juzRect.right + 28.0;
+    final double bridgeLeft = juzRect.right + 26.0;
     final double bridgeRight = surahRect.left - 4.0;
     if (bridgeRight > bridgeLeft + 12.0) {
       final Rect bridgeRect = Rect.fromLTRB(
         bridgeLeft,
-        topFrameY - 4.0,
+        topFrameY - 3.5,
         bridgeRight,
-        topFrameY + 4.0,
+        topFrameY + 3.5,
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(bridgeRect, const Radius.circular(4)),
@@ -259,7 +266,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
         Paint()
           ..color = outerColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
+          ..strokeWidth = 1.1,
       );
       const double step = 10.0;
       for (double x = bridgeRect.left + 6.0;
@@ -268,15 +275,15 @@ class _OrnateMushafFramePainter extends CustomPainter {
         _drawDiamondRosette(
           canvas,
           Offset(x, bridgeRect.center.dy),
-          2.6,
+          2.4,
         );
       }
     }
 
-    const double pageBoxW = 78.0;
-    const double pageBoxH = 24.0;
+    const double pageBoxW = 74.0;
+    const double pageBoxH = 22.0;
     final Rect pageRect = Rect.fromCenter(
-      center: Offset(outerRect.center.dx, outerRect.bottom + 2.0),
+      center: Offset(outerRect.center.dx, outerRect.bottom + 1.0),
       width: pageBoxW,
       height: pageBoxH,
     );
@@ -284,7 +291,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
       canvas: canvas,
       rect: pageRect,
       text: pageLabel,
-      fontSize: 12.5,
+      fontSize: 12.0,
     );
   }
 
@@ -293,7 +300,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
     final Paint scrollPaint = Paint()
       ..color = outerColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
+      ..strokeWidth = 1.0;
 
     final Paint accentDotPaint = Paint()
       ..color = innerColor
@@ -324,14 +331,14 @@ class _OrnateMushafFramePainter extends CustomPainter {
     Paint strokePaint,
     Paint fillPaint,
   ) {
-    canvas.drawCircle(center, 4.6, strokePaint);
-    canvas.drawCircle(center, 2.1, fillPaint);
+    canvas.drawCircle(center, 4.2, strokePaint);
+    canvas.drawCircle(center, 1.9, fillPaint);
 
     final Path petal = Path()
-      ..moveTo(center.dx, center.dy - 6.0)
-      ..lineTo(center.dx + 6.0, center.dy)
-      ..lineTo(center.dx, center.dy + 6.0)
-      ..lineTo(center.dx - 6.0, center.dy)
+      ..moveTo(center.dx, center.dy - 5.4)
+      ..lineTo(center.dx + 5.4, center.dy)
+      ..lineTo(center.dx, center.dy + 5.4)
+      ..lineTo(center.dx - 5.4, center.dy)
       ..close();
     canvas.drawPath(petal, strokePaint);
   }
@@ -343,20 +350,20 @@ class _OrnateMushafFramePainter extends CustomPainter {
     );
     canvas.drawCircle(
       mid,
-      6.2,
+      5.4,
       Paint()
         ..color = paperColor
         ..style = PaintingStyle.fill,
     );
     canvas.drawCircle(
       mid,
-      6.2,
+      5.4,
       Paint()
         ..color = outerColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
+        ..strokeWidth = 1.3,
     );
-    _drawDiamondRosette(canvas, mid, 3.3);
+    _drawDiamondRosette(canvas, mid, 2.9);
   }
 
   void _drawDiamondRosette(Canvas canvas, Offset c, double r) {
@@ -393,10 +400,10 @@ class _OrnateMushafFramePainter extends CustomPainter {
       Paint()
         ..color = outerColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.7,
+        ..strokeWidth = 1.5,
     );
 
-    final Path innerShape = _buildCartouchePath(rect.deflate(2.8));
+    final Path innerShape = _buildCartouchePath(rect.deflate(2.5));
     canvas.drawPath(
       innerShape,
       Paint()
@@ -408,13 +415,13 @@ class _OrnateMushafFramePainter extends CustomPainter {
       Paint()
         ..color = outerColor.withValues(alpha: 0.85)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9,
+        ..strokeWidth = 0.85,
     );
 
     _drawDiamondRosette(
-        canvas, Offset(rect.left + 8.5, rect.center.dy), 2.3);
+        canvas, Offset(rect.left + 8.0, rect.center.dy), 2.1);
     _drawDiamondRosette(
-        canvas, Offset(rect.right - 8.5, rect.center.dy), 2.3);
+        canvas, Offset(rect.right - 8.0, rect.center.dy), 2.1);
 
     final TextPainter tp = TextPainter(
       text: TextSpan(
@@ -428,7 +435,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
       textDirection: TextDirection.rtl,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: rect.width - 22);
+    )..layout(maxWidth: rect.width - 20);
 
     tp.paint(
       canvas,
@@ -440,7 +447,7 @@ class _OrnateMushafFramePainter extends CustomPainter {
   }
 
   Path _buildCartouchePath(Rect r) {
-    const double notch = 6.0;
+    const double notch = 5.5;
     return Path()
       ..moveTo(r.left + notch, r.top)
       ..lineTo(r.right - notch, r.top)
