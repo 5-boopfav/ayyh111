@@ -39,7 +39,7 @@ class MushafSingleSheet extends StatelessWidget {
     final bool isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;
 
-    const double horizontalSafePad = 14.0;
+    final double horizontalSafePad = isPortrait ? 14.0 : 8.0;
 
     final Widget sheetBody = CustomPaint(
       painter: _OrnateMushafFramePainter(
