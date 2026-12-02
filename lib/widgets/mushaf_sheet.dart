@@ -65,11 +65,11 @@ class MushafSingleSheet extends StatelessWidget {
                   wirdRatio: wirdRatio,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 24, 6, 16),
+                  padding: const EdgeInsets.fromLTRB(4, 24, 4, 16),
                   child: SizedBox.expand(
                     child: Image.asset(
                       assetPath,
-                      fit: BoxFit.contain,
+                      fit: BoxFit.fill,
                       alignment: Alignment.center,
                       width: double.infinity,
                       height: double.infinity,
