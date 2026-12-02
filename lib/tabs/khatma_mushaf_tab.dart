@@ -312,6 +312,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
     final Orientation orientation = MediaQuery.of(context).orientation;
     final bool isLandscape = orientation == Orientation.landscape;
+    final int nextPortraitPage = (_currentPage + 1).clamp(1, totalPages);
 
     final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
     final bool hasSecondaryOnCurrent = _secondaryBookmarkPage == _currentPage;
@@ -338,6 +339,12 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
             child: Stack(
               fit: StackFit.expand,
               children: [
+                if (!isLandscape && _currentPage < totalPages)
+                  SizedBox(
+                    width: width,
+                    height: height,
+                    child: _buildSingleSheet(nextPortraitPage, palette),
+                  ),
                 SizedBox(
                   width: width,
                   height: height,
