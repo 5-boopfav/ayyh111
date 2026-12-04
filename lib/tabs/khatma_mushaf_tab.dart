@@ -34,6 +34,7 @@ class KhatmaMushafTab extends StatefulWidget {
 
 class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const int totalPages = 604;
+  static const double _mushafPageAspectRatio = 0.68;
 
   static const Color _softBookmarkRed = Color(0xFFC94A4A);
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
@@ -60,11 +61,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
 
   Offset? _pointerDownPos;
   bool _movedDuringTouch = false;
-  double _lastViewWidth = 1.0;
-  double _lastViewHeight = 1.0;
-  double _lastScaleX = 1.0;
-  double _lastScaleY = 1.0;
-  bool _lastIsLandscape = false;
 
   @override
   void initState() {
@@ -247,25 +243,15 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     SubtleAudioEffects.playTap(enabled: widget.soundEnabled);
   }
 
-  Offset _normalizePointer(Offset raw) {
-    if (!_lastIsLandscape || _lastViewWidth <= 0 || _lastViewHeight <= 0) {
-      return raw;
-    }
-    final double sx = _lastScaleX > 0 ? _lastScaleX : 1.0;
-    final double sy = _lastScaleY > 0 ? _lastScaleY : 1.0;
-    return Offset(raw.dx / sx, raw.dy / sy);
-  }
-
   void _onPointerDown(PointerDownEvent e) {
-    _pointerDownPos = _normalizePointer(e.localPosition);
+    _pointerDownPos = e.localPosition;
     _movedDuringTouch = false;
   }
 
   void _onPointerMove(PointerMoveEvent e) {
     final start = _pointerDownPos;
     if (start == null) return;
-    final current = _normalizePointer(e.localPosition);
-    if ((current - start).distance > 14.0) {
+    if ((e.localPosition - start).distance > 14.0) {
       _movedDuringTouch = true;
     }
   }
@@ -336,6 +322,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         scale: _pageScale,
         wirdRead: _wirdReadToday,
         wirdGoal: _dailyWirdGoalPages,
+        pageAspectRatio: _mushafPageAspectRatio,
       ),
     );
   }
@@ -369,33 +356,19 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
           final double turnableHeight =
               math.max(120.0, height - turnableTop);
 
-          const double horizontalStretch = 1.0;
-          const double verticalStretch = 1.0;
-
-          final double baseWidth = isLandscape ? turnableHeight : width;
-          final double baseHeight = turnableHeight;
-          final double internalWidth = baseWidth / horizontalStretch;
-          final double internalHeight = baseHeight / verticalStretch;
-
-          _lastViewWidth = width;
-          _lastViewHeight = turnableHeight;
-          _lastScaleX = internalWidth > 0 ? (width / internalWidth) : 1.0;
-          _lastScaleY =
-              internalHeight > 0 ? (turnableHeight / internalHeight) : 1.0;
-          _lastIsLandscape = isLandscape;
-
           final double? sheetAspectRatio =
-              (internalWidth > 0 && internalHeight > 0)
+              (width > 0 && turnableHeight > 0)
                   ? (isPortrait
                       ? (width / turnableHeight)
-                      : ((internalWidth * 0.5) / internalHeight))
+                      : _mushafPageAspectRatio)
                   : null;
 
           final Widget turnableCore = SizedBox(
-            width: internalWidth,
-            height: internalHeight,
+            width: width,
+            height: turnableHeight,
             child: TurnablePage(
-              key: ValueKey('turnable_$_turnableResetCounter'),
+              key: ValueKey(
+                  'turnable_${_turnableResetCounter}_${isLandscape ? 'land' : 'port'}'),
               pageCount: totalPages,
               controller: _flipController,
               textDirection: TextDirection.rtl,
@@ -419,24 +392,13 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   pageNumber,
                   palette,
                   pageConstraints,
-                  internalWidth,
-                  internalHeight,
+                  width,
+                  turnableHeight,
                   isPortrait,
                 );
               },
             ),
           );
-
-          final Widget orientedTurnable = isLandscape
-              ? SizedBox(
-                  width: width,
-                  height: turnableHeight,
-                  child: FittedBox(
-                    fit: BoxFit.fill,
-                    child: turnableCore,
-                  ),
-                )
-              : turnableCore;
 
           return Listener(
             behavior: HitTestBehavior.translucent,
@@ -455,7 +417,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   left: 0,
                   right: 0,
                   height: turnableHeight,
-                  child: orientedTurnable,
+                  child: Expanded(
+                    child: turnableCore,
+                  ),
                 ),
                 if (hasBookmarkOnCurrent)
                   _RedBookmarkCordOverlay(
