@@ -45,6 +45,7 @@ class MushafSingleSheet extends StatelessWidget {
     final double horizontalPad = isPortrait ? 13.0 : 12.0;
     final double topPad = isPortrait ? 25.0 : 25.0;
     final double bottomPad = isPortrait ? 13.0 : 13.0;
+    final BoxFit imageFit = isPortrait ? BoxFit.fill : BoxFit.contain;
 
     final Widget sheetBody = CustomPaint(
       painter: _OrnateMushafFramePainter(
@@ -69,7 +70,7 @@ class MushafSingleSheet extends StatelessWidget {
         child: SizedBox.expand(
           child: Image.asset(
             assetPath,
-            fit: BoxFit.fill,
+            fit: imageFit,
             alignment: Alignment.center,
             width: double.infinity,
             height: double.infinity,
