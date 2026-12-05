@@ -4,11 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:turnable_page/turnable_page.dart';
 
 import '../data/app_data.dart';
 import '../main.dart';
 import '../models/page_theme_palette.dart';
+import '../mushaf_flip/mushaf_flip_kit.dart';
 import '../widgets/mushaf_sheet.dart';
 
 class KhatmaMushafTab extends StatefulWidget {
@@ -40,7 +40,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
   static const Color _softBookmarkRedDark = Color(0xFF9E3434);
 
-  PageFlipController _pageFlipController = PageFlipController();
+  late final MushafFlipController _flipController;
   bool _isLandscapeMode = false;
   int _controllerKeySalt = 0;
 
@@ -64,7 +64,14 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   @override
   void initState() {
     super.initState();
+    _flipController = MushafFlipController();
     _loadState();
+  }
+
+  @override
+  void dispose() {
+    _flipController.dispose();
+    super.dispose();
   }
 
   int _totalSheetCount({required bool landscape}) {
@@ -87,7 +94,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     return (clampedIdx * 2 + 1).clamp(1, totalPages);
   }
 
-  void _syncPageFromSheetIndex(int sheetIndex) {
+  void _onFlipSheetChanged(int sheetIndex) {
     final int newPage = _sheetIndexToPage(
       sheetIndex,
       landscape: _isLandscapeMode,
@@ -108,20 +115,17 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     }
   }
 
-  void _resetFlipController({
+  void _syncOrientationMode({
     required bool landscape,
     required int targetPage,
   }) {
-    _pageFlipController = PageFlipController();
     _isLandscapeMode = landscape;
     _controllerKeySalt++;
     final int targetIdx = _pageToSheetIndex(targetPage, landscape: landscape);
-    if (targetIdx > 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _pageFlipController.jumpToPage(targetIdx);
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _flipController.jumpToPage(targetIdx);
+    });
   }
 
   Future<void> _loadState() async {
@@ -148,7 +152,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       _showBottomBar = prefs.getBool('show_bottom_bar') ?? false;
       _lastWirdDate = today;
       _wirdReadToday = savedWird;
-      _resetFlipController(
+      _syncOrientationMode(
         landscape: _isLandscapeMode,
         targetPage: loadedPage,
       );
@@ -164,9 +168,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     _saveState();
 
     if (animate) {
-      _pageFlipController.animateToPage(targetIdx);
+      _flipController.animateToPage(targetIdx);
     } else {
-      _pageFlipController.jumpToPage(targetIdx);
+      _flipController.jumpToPage(targetIdx);
     }
 
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
@@ -258,12 +262,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     if (_pointerDownPos != null && !_movedDuringTouch) {
       setState(() => _showBottomBar = !_showBottomBar);
       _saveState();
-    } else if (_movedDuringTouch) {
-      if (_showBottomBar) {
-        setState(() => _showBottomBar = false);
-        _saveState();
-      }
-      _syncPageFromSheetIndex(_pageFlipController.currentPageIndex);
+    } else if (_movedDuringTouch && _showBottomBar) {
+      setState(() => _showBottomBar = false);
+      _saveState();
     }
     _pointerDownPos = null;
     _movedDuringTouch = false;
@@ -356,7 +357,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final double topInset = isPortrait ? 4.0 : 0.0;
 
     if (isLandscape != _isLandscapeMode) {
-      _resetFlipController(
+      _syncOrientationMode(
         landscape: isLandscape,
         targetPage: _currentPage,
       );
@@ -394,31 +395,29 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   left: 0,
                   right: 0,
                   height: readerHeight,
-                  child: SizedBox(
-                    width: width,
-                    height: readerHeight,
-                    child: TurnablePage(
-                      key: ValueKey(
-                          'turnable_${isLandscape ? 'land' : 'port'}_$_controllerKeySalt'),
-                      controller: _pageFlipController,
-                      pageCount: _totalSheetCount(landscape: isLandscape),
-                      textDirection: TextDirection.rtl,
-                      pageViewMode: isLandscape
-                          ? PageViewMode.double
-                          : PageViewMode.single,
-                      paperBoundaryDecoration: PaperBoundaryDecoration.none,
-                      builder: (context, index, sheetConstraints) =>
-                          _buildSpreadForIndex(
-                        index,
-                        palette,
-                        sheetConstraints.maxWidth > 0
-                            ? sheetConstraints.maxWidth
-                            : width,
-                        sheetConstraints.maxHeight > 0
-                            ? sheetConstraints.maxHeight
-                            : readerHeight,
-                        isLandscape,
-                      ),
+                  child: MushafFlipView(
+                    key: ValueKey(
+                      'mushaf_flip_${isLandscape ? 'land' : 'port'}_$_controllerKeySalt',
+                    ),
+                    controller: _flipController,
+                    pageCount: _totalSheetCount(landscape: isLandscape),
+                    textDirection: TextDirection.rtl,
+                    flipMode: isLandscape
+                        ? MushafFlipMode.double
+                        : MushafFlipMode.single,
+                    paperColor: palette.paper,
+                    onPageChanged: _onFlipSheetChanged,
+                    builder: (context, index, sheetConstraints) =>
+                        _buildSpreadForIndex(
+                      index,
+                      palette,
+                      sheetConstraints.maxWidth > 0
+                          ? sheetConstraints.maxWidth
+                          : width,
+                      sheetConstraints.maxHeight > 0
+                          ? sheetConstraints.maxHeight
+                          : readerHeight,
+                      isLandscape,
                     ),
                   ),
                 ),
