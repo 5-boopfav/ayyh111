@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import '../enums/book_orientation.dart';
 import '../enums/flip_direction.dart';
 import '../flip/flip_settings.dart';
