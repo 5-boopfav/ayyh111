@@ -170,9 +170,79 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     return widget.surahNames[_currentPage % widget.surahNames.length];
   }
 
-  String _pageAssetPath(int pageIndex) {
-    final pageNumber = (pageIndex + 1).toString().padLeft(3, '0');
-    return 'assets/page_$pageNumber.png';
+  List<String> _candidateAssetPaths(int pageIndex) {
+    final oneBased = pageIndex + 1;
+    final padded3 = oneBased.toString().padLeft(3, '0');
+    final padded4 = oneBased.toString().padLeft(4, '0');
+
+    final names = <String>[
+      '$oneBased',
+      padded3,
+      'page_$oneBased',
+      'page_$padded3',
+      'page_$padded4',
+      'mushaf_$oneBased',
+      'mushaf_$padded3',
+      'quran_$oneBased',
+      'quran_$padded3',
+    ];
+
+    final folders = <String>[
+      'assets/images/quran',
+      'assets',
+      'assets/pages',
+      'assets/mushaf',
+      'assets/quran',
+      'assets/images',
+    ];
+
+    const extensions = ['png', 'jpg', 'jpeg', 'webp'];
+
+    final paths = <String>[];
+    for (final folder in folders) {
+      for (final name in names) {
+        for (final ext in extensions) {
+          paths.add('$folder/$name.$ext');
+        }
+      }
+    }
+    return paths;
+  }
+
+  Widget _buildPageImageWithFallback(
+    int pageIndex,
+    int juzForPage,
+    String surahForPage,
+  ) {
+    final candidates = _candidateAssetPaths(pageIndex);
+
+    Widget tryCandidate(int idx) {
+      if (idx >= candidates.length) {
+        return Center(
+          child: Text(
+            'صفحة المصحف ${pageIndex + 1}\n$surahForPage • الجزء $juzForPage\nلم يتم العثور على ملف الصورة في assets',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _inkColor,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
+      }
+
+      return Image.asset(
+        candidates[idx],
+        fit: BoxFit.fill,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (context, error, stackTrace) {
+          return tryCandidate(idx + 1);
+        },
+      );
+    }
+
+    return tryCandidate(0);
   }
 
   Widget _buildSingleMushafPage(BuildContext context, int pageIndex) {
@@ -230,24 +300,10 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(6.0),
-                      child: Image.asset(
-                        _pageAssetPath(pageIndex),
-                        fit: BoxFit.fill,
-                        width: double.infinity,
-                        height: double.infinity,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Center(
-                            child: Text(
-                              'صفحة المصحف ${pageIndex + 1}\n$surahForPage • الجزء $juzForPage',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: _inkColor,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          );
-                        },
+                      child: _buildPageImageWithFallback(
+                        pageIndex,
+                        juzForPage,
+                        surahForPage,
                       ),
                     ),
                   ),
