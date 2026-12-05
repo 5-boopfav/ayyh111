@@ -461,31 +461,48 @@ class _MushafFlipViewState extends State<MushafFlipView>
   BoxConstraints _resolveOuterConstraints(BoxConstraints incoming) {
     BoxConstraints effective = widget.constraints ?? incoming;
 
-    if (widget.fillAvailableSpace) {
-      effective = effective.copyWith(
-        minWidth: effective.hasBoundedWidth ? effective.maxWidth : 0,
-        maxWidth:
-            effective.hasBoundedWidth ? effective.maxWidth : double.infinity,
-        minHeight: effective.hasBoundedHeight ? effective.maxHeight : 0,
-        maxHeight:
-            effective.hasBoundedHeight ? effective.maxHeight : double.infinity,
-      );
-    }
+    final double resolvedMinW = widget.fillAvailableSpace
+        ? (effective.hasBoundedWidth ? effective.maxWidth : effective.minWidth)
+        : effective.minWidth;
+    final double resolvedMaxW = widget.fillAvailableSpace
+        ? (effective.hasBoundedWidth ? effective.maxWidth : double.infinity)
+        : effective.maxWidth;
+
+    final double resolvedMinH = widget.fillAvailableSpace
+        ? (effective.hasBoundedHeight ? effective.maxHeight : effective.minHeight)
+        : effective.minHeight;
+    final double resolvedMaxH = widget.fillAvailableSpace
+        ? (effective.hasBoundedHeight ? effective.maxHeight : double.infinity)
+        : effective.maxHeight;
+
+    effective = BoxConstraints(
+      minWidth: math.max(0.0, resolvedMinW),
+      maxWidth: math.max(0.0, resolvedMaxW),
+      minHeight: math.max(0.0, resolvedMinH),
+      maxHeight: math.max(0.0, resolvedMaxH),
+    );
 
     if (widget.width != null) {
-      effective = effective.copyWith(
-        minWidth: widget.width!,
-        maxWidth: widget.width!,
-      );
+      final w = math.max(0.0, widget.width!);
+      effective = effective.copyWith(minWidth: w, maxWidth: w);
     }
     if (widget.height != null) {
-      effective = effective.copyWith(
-        minHeight: widget.height!,
-        maxHeight: widget.height!,
-      );
+      final h = math.max(0.0, widget.height!);
+      effective = effective.copyWith(minHeight: h, maxHeight: h);
     }
 
     return effective;
+  }
+
+  Size _resolveViewportSize(BoxConstraints innerConstraints) {
+    final screen = MediaQuery.sizeOf(context);
+    final double w = innerConstraints.hasBoundedWidth && innerConstraints.maxWidth.isFinite
+        ? innerConstraints.maxWidth
+        : (widget.width ?? screen.width);
+    final double h = innerConstraints.hasBoundedHeight && innerConstraints.maxHeight.isFinite
+        ? innerConstraints.maxHeight
+        : (widget.height ?? screen.height);
+    return Size(math.max(1.0, w), math.max(1.0, h));
   }
 
   @override
@@ -498,13 +515,10 @@ class _MushafFlipViewState extends State<MushafFlipView>
           constraints: resolved,
           child: LayoutBuilder(
             builder: (context, innerConstraints) {
-              final width = innerConstraints.hasBoundedWidth
-                  ? innerConstraints.maxWidth
-                  : MediaQuery.sizeOf(context).width;
-              final height = innerConstraints.hasBoundedHeight
-                  ? innerConstraints.maxHeight
-                  : MediaQuery.sizeOf(context).height;
-              _viewSize = Size(width, height);
+              final Size viewportSize = _resolveViewportSize(innerConstraints);
+              final double width = viewportSize.width;
+              final double height = viewportSize.height;
+              _viewSize = viewportSize;
 
               final bool isTurning = _turnDirection != _TurnDirection.none &&
                   _targetIndex != null &&
