@@ -1,4 +1,5 @@
 import 'dart:ui';
+import '../enums/flip_direction.dart';
 
 class Point {
   final double x;
