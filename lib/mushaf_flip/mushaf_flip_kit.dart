@@ -2,399 +2,576 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
-enum MushafFlipMode {
-  single,
-  double,
+/// أوضاع عرض الكتب/الصفحات المستوحاة من turnable_page
+enum MushafBookMode {
+  singlePage,
+  doublePage,
 }
 
+/// متحكم تقليب الصفحات داخل مكتبة MushafFlipKit
 class MushafFlipController extends ChangeNotifier {
-  int _index = 0;
-  int _pageCount = 1;
-  void Function(int targetIndex, {required Duration duration})? _onAnimateTo;
-  void Function(int targetIndex)? _onJumpTo;
+  MushafFlipController({int initialPage = 0})
+      : _currentPage = initialPage < 0 ? 0 : initialPage;
 
-  int get currentIndex => _index;
+  int _currentPage;
+  int _pageCount = 1;
+
+  int get currentPage => _currentPage;
   int get pageCount => _pageCount;
 
-  void attach({
-    required int pageCount,
-    required int initialIndex,
-    required void Function(int targetIndex, {required Duration duration})
-        onAnimateTo,
-    required void Function(int targetIndex) onJumpTo,
-  }) {
-    _pageCount = math.max(1, pageCount);
-    _index = initialIndex.clamp(0, _pageCount - 1);
-    _onAnimateTo = onAnimateTo;
-    _onJumpTo = onJumpTo;
+  _MushafFlipViewState? _attachedState;
+
+  void _attach(_MushafFlipViewState state) {
+    _attachedState = state;
   }
 
-  void detach() {
-    _onAnimateTo = null;
-    _onJumpTo = null;
-  }
-
-  void updatePageCount(int count, {int? keepIndex}) {
-    _pageCount = math.max(1, count);
-    if (keepIndex != null) {
-      _index = keepIndex.clamp(0, _pageCount - 1);
-    } else {
-      _index = _index.clamp(0, _pageCount - 1);
+  void _detach(_MushafFlipViewState state) {
+    if (_attachedState == state) {
+      _attachedState = null;
     }
   }
 
-  void setIndexInternal(int newIndex) {
-    final int clamped = newIndex.clamp(0, math.max(0, _pageCount - 1));
-    if (clamped == _index) return;
-    _index = clamped;
-    notifyListeners();
-  }
-
-  void jumpToPage(int index) {
-    final int clamped = index.clamp(0, math.max(0, _pageCount - 1));
-    _index = clamped;
-    _onJumpTo?.call(clamped);
-    notifyListeners();
-  }
-
-  void animateToPage(
-    int index, {
-    Duration duration = const Duration(milliseconds: 340),
+  void _updateMetrics({
+    required int currentPage,
+    required int pageCount,
+    bool notify = false,
   }) {
-    final int clamped = index.clamp(0, math.max(0, _pageCount - 1));
-    if (_onAnimateTo != null) {
-      _onAnimateTo!(clamped, duration: duration);
-    } else {
-      _index = clamped;
+    final safeCount = pageCount < 1 ? 1 : pageCount;
+    final safePage = currentPage.clamp(0, safeCount - 1);
+    final changed = safePage != _currentPage || safeCount != _pageCount;
+    _currentPage = safePage;
+    _pageCount = safeCount;
+    if (notify && changed) {
       notifyListeners();
     }
   }
 
-  void nextPage({Duration duration = const Duration(milliseconds: 340)}) {
-    if (_index + 1 < _pageCount) {
-      animateToPage(_index + 1, duration: duration);
-    }
+  Future<void> nextPage({
+    Duration duration = const Duration(milliseconds: 360),
+    Curve curve = Curves.easeOutCubic,
+  }) async {
+    await _attachedState?.animateToPage(
+      _currentPage + 1,
+      duration: duration,
+      curve: curve,
+    );
   }
 
-  void previousPage({Duration duration = const Duration(milliseconds: 340)}) {
-    if (_index - 1 >= 0) {
-      animateToPage(_index - 1, duration: duration);
-    }
+  Future<void> previousPage({
+    Duration duration = const Duration(milliseconds: 360),
+    Curve curve = Curves.easeOutCubic,
+  }) async {
+    await _attachedState?.animateToPage(
+      _currentPage - 1,
+      duration: duration,
+      curve: curve,
+    );
+  }
+
+  Future<void> jumpToPage(int page) async {
+    await _attachedState?.jumpToPageInternal(page);
+  }
+
+  Future<void> animateToPage(
+    int page, {
+    Duration duration = const Duration(milliseconds: 360),
+    Curve curve = Curves.easeOutCubic,
+  }) async {
+    await _attachedState?.animateToPage(page, duration: duration, curve: curve);
   }
 }
 
+/// ويدجت التقليب الرئيسية داخل مكتبة MushafFlipKit مع تحكم كامل بالأبعاد
 class MushafFlipView extends StatefulWidget {
-  final MushafFlipController controller;
-  final int pageCount;
-  final TextDirection textDirection;
-  final MushafFlipMode flipMode;
-  final Color paperColor;
-  final ValueChanged<int>? onPageChanged;
-  final Widget Function(
-    BuildContext context,
-    int index,
-    BoxConstraints constraints,
-  ) builder;
-
   const MushafFlipView({
     super.key,
-    required this.controller,
     required this.pageCount,
-    required this.builder,
+    required this.pageBuilder,
+    this.controller,
+    this.initialPage = 0,
     this.textDirection = TextDirection.rtl,
-    this.flipMode = MushafFlipMode.single,
-    this.paperColor = const Color(0xFFFBF7EE),
+    this.bookMode = MushafBookMode.singlePage,
     this.onPageChanged,
-  });
+    this.width,
+    this.height,
+    this.constraints,
+    this.fillAvailableSpace = true,
+    this.enableGesture = true,
+    this.shadowColor = const Color(0x66000000),
+    this.spineShadowColor = const Color(0x38000000),
+    this.pageBackColor = const Color(0xFFFDFBF5),
+    this.animationDuration = const Duration(milliseconds: 360),
+  }) : assert(pageCount > 0, 'pageCount يجب أن يكون أكبر من صفر');
+
+  final int pageCount;
+  final Widget Function(BuildContext context, int index) pageBuilder;
+  final MushafFlipController? controller;
+  final int initialPage;
+  final TextDirection textDirection;
+  final MushafBookMode bookMode;
+  final ValueChanged<int>? onPageChanged;
+
+  /// تحكم مباشر بالأبعاد:
+  /// عند تركها null مع fillAvailableSpace = true يملأ المساحة المتاحة بالكامل.
+  final double? width;
+  final double? height;
+  final BoxConstraints? constraints;
+  final bool fillAvailableSpace;
+
+  final bool enableGesture;
+  final Color shadowColor;
+  final Color spineShadowColor;
+  final Color pageBackColor;
+  final Duration animationDuration;
 
   @override
   State<MushafFlipView> createState() => _MushafFlipViewState();
 }
 
+enum _TurnDirection {
+  none,
+  forward,
+  backward,
+}
+
 class _MushafFlipViewState extends State<MushafFlipView>
     with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  Animation<double>? _curlAnimation;
+  late final AnimationController _animController;
+  late MushafFlipController _controller;
+  bool _ownsController = false;
 
-  int _currentIndex = 0;
+  late int _currentIndex;
   int? _targetIndex;
-  int _dragDirection = 0; // +1 للتقدم، -1 للرجوع
+  _TurnDirection _turnDirection = _TurnDirection.none;
+
   double _dragProgress = 0.0; // من 0.0 إلى 1.0
-  double _cornerFactor = 0.25; // لتأثير سحب الزاوية أو الحافة
+  Offset _touchPoint = Offset.zero;
   Size _viewSize = Size.zero;
+
+  final GlobalKey _currentSnapshotKey = GlobalKey();
+  final GlobalKey _nextSnapshotKey = GlobalKey();
+  ui.Image? _capturedFrontImage;
+  ui.Image? _capturedBackImage;
+  bool _isCapturing = false;
 
   bool get _isRtl => widget.textDirection == TextDirection.rtl;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex =
-        widget.controller.currentIndex.clamp(0, math.max(0, widget.pageCount - 1));
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? MushafFlipController(initialPage: widget.initialPage);
+    _currentIndex = _clampPage(
+      _ownsController ? widget.initialPage : _controller.currentPage,
+    );
+    _controller._attach(this);
+    _controller._updateMetrics(
+      currentPage: _currentIndex,
+      pageCount: widget.pageCount,
+      notify: false,
+    );
+
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 340),
+      duration: widget.animationDuration,
     )..addListener(_onAnimationTick);
-
-    _bindController(widget.controller);
   }
 
   @override
   void didUpdateWidget(covariant MushafFlipView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _animController.duration = widget.animationDuration;
+
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.detach();
-      _bindController(widget.controller);
+      oldWidget.controller?._detach(this);
+      if (_ownsController) {
+        _controller.dispose();
+      }
+      _ownsController = widget.controller == null;
+      _controller = widget.controller ?? MushafFlipController(initialPage: _currentIndex);
+      _controller._attach(this);
     }
-    final int maxIdx = math.max(0, widget.pageCount - 1);
-    final int nextIdx = _currentIndex.clamp(0, maxIdx);
-    widget.controller.updatePageCount(widget.pageCount, keepIndex: nextIdx);
-    if (nextIdx != _currentIndex) {
-      _currentIndex = nextIdx;
+
+    final clamped = _clampPage(_currentIndex);
+    if (clamped != _currentIndex || oldWidget.pageCount != widget.pageCount) {
+      _currentIndex = clamped;
+      _controller._updateMetrics(
+        currentPage: _currentIndex,
+        pageCount: widget.pageCount,
+        notify: true,
+      );
     }
   }
 
   @override
   void dispose() {
-    widget.controller.detach();
     _animController.removeListener(_onAnimationTick);
     _animController.dispose();
+    _releaseSnapshots();
+    _controller._detach(this);
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
-  void _bindController(MushafFlipController ctrl) {
-    ctrl.attach(
-      pageCount: widget.pageCount,
-      initialIndex: _currentIndex,
-      onAnimateTo: _handleAnimateTo,
-      onJumpTo: _handleJumpTo,
-    );
+  int _clampPage(int page) {
+    final maxIdx = widget.pageCount - 1;
+    if (maxIdx <= 0) return 0;
+    return page.clamp(0, maxIdx);
   }
 
-  void _handleJumpTo(int targetIndex) {
-    final int clamped = targetIndex.clamp(0, math.max(0, widget.pageCount - 1));
-    _animController.stop();
-    setState(() {
-      _currentIndex = clamped;
-      _targetIndex = null;
-      _dragDirection = 0;
-      _dragProgress = 0.0;
-    });
-    widget.onPageChanged?.call(_currentIndex);
+  void _releaseSnapshots() {
+    _capturedFrontImage?.dispose();
+    _capturedFrontImage = null;
+    _capturedBackImage?.dispose();
+    _capturedBackImage = null;
   }
 
-  void _handleAnimateTo(int targetIndex, {required Duration duration}) {
-    final int clamped = targetIndex.clamp(0, math.max(0, widget.pageCount - 1));
-    if (clamped == _currentIndex) return;
+  Future<ui.Image?> _captureBoundary(GlobalKey key) async {
+    final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null || !boundary.attached) return null;
+    if (boundary.debugNeedsPaint || boundary.size.isEmpty) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    final pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    try {
+      return await boundary.toImage(pixelRatio: pixelRatio.clamp(1.0, 2.5));
+    } catch (_) {
+      return null;
+    }
+  }
 
-    _animController.stop();
-    _animController.duration = duration;
+  Future<void> _prepareTurn(_TurnDirection direction, int targetPage, Offset touch) async {
+    if (_isCapturing) return;
+    _isCapturing = true;
+    _releaseSnapshots();
 
-    final bool forward = clamped > _currentIndex;
-    setState(() {
-      _targetIndex = clamped;
-      _dragDirection = forward ? 1 : -1;
-      _cornerFactor = forward ? 0.35 : 0.65;
-    });
+    _turnDirection = direction;
+    _targetIndex = targetPage;
+    _touchPoint = touch;
+    _dragProgress = 0.0;
 
-    final double startVal = _dragProgress;
-    _curlAnimation = Tween<double>(begin: startVal, end: 1.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
-    );
-    _animController.forward(from: 0.0);
+    setState(() {});
+    await WidgetsBinding.instance.endOfFrame;
+
+    _capturedFrontImage = await _captureBoundary(_currentSnapshotKey);
+    _capturedBackImage = await _captureBoundary(_nextSnapshotKey);
+
+    _isCapturing = false;
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _onAnimationTick() {
-    if (_curlAnimation == null) return;
+    if (!mounted) return;
     setState(() {
-      _dragProgress = _curlAnimation!.value.clamp(0.0, 1.0);
+      _dragProgress = _animController.value.clamp(0.0, 1.0);
     });
-    if (_animController.isCompleted) {
-      final int completedIndex =
-          (_targetIndex ?? _currentIndex).clamp(0, math.max(0, widget.pageCount - 1));
-      setState(() {
-        _currentIndex = completedIndex;
-        _targetIndex = null;
-        _dragDirection = 0;
-        _dragProgress = 0.0;
-      });
-      widget.controller.setIndexInternal(_currentIndex);
-      widget.onPageChanged?.call(_currentIndex);
-    }
   }
 
-  bool _canStep(int direction) {
-    if (direction > 0) return _currentIndex + 1 < widget.pageCount;
-    if (direction < 0) return _currentIndex - 1 >= 0;
-    return false;
-  }
-
-  void _onPanStart(DragStartDetails details) {
+  Future<void> jumpToPageInternal(int page) async {
+    final target = _clampPage(page);
     if (_animController.isAnimating) {
       _animController.stop();
     }
-    final double h = math.max(1.0, _viewSize.height);
-    _cornerFactor = (details.localPosition.dy / h).clamp(0.05, 0.95);
-    setState(() {
-      _dragDirection = 0;
-      _dragProgress = 0.0;
-      _targetIndex = null;
-    });
+    _releaseSnapshots();
+    _turnDirection = _TurnDirection.none;
+    _targetIndex = null;
+    _dragProgress = 0.0;
+
+    if (target != _currentIndex) {
+      _currentIndex = target;
+      _controller._updateMetrics(
+        currentPage: _currentIndex,
+        pageCount: widget.pageCount,
+        notify: true,
+      );
+      widget.onPageChanged?.call(_currentIndex);
+    }
+    if (mounted) setState(() {});
   }
 
-  void _onPanUpdate(DragUpdateDetails details) {
-    final double w = math.max(1.0, _viewSize.width);
-    final double h = math.max(1.0, _viewSize.height);
-    _cornerFactor = (details.localPosition.dy / h).clamp(0.05, 0.95);
-
-    // في RTL: السحب نحو اليسار (dx < 0) يقدّم للصفحة التالية (+1)
-    // والسحب نحو اليمين (dx > 0) يرجع للصفحة السابقة (-1)
-    final double dx = details.delta.dx;
-    if (_dragDirection == 0) {
-      if (dx.abs() < 1.5) return;
-      final int intended = _isRtl ? (dx < 0 ? 1 : -1) : (dx > 0 ? 1 : -1);
-      if (!_canStep(intended)) return;
-      _dragDirection = intended;
-      _targetIndex = _currentIndex + intended;
+  Future<void> animateToPage(
+    int page, {
+    Duration duration = const Duration(milliseconds: 360),
+    Curve curve = Curves.easeOutCubic,
+  }) async {
+    final target = _clampPage(page);
+    if (target == _currentIndex) return;
+    if (_animController.isAnimating) {
+      _animController.stop();
     }
 
-    final double signedStep = _isRtl
-        ? (-details.primaryDelta! * _dragDirection)
-        : (details.primaryDelta! * _dragDirection);
-    final double nextProgress =
-        (_dragProgress + signedStep / (w * 0.88)).clamp(0.0, 1.0);
+    final dir = target > _currentIndex ? _TurnDirection.forward : _TurnDirection.backward;
+    final startTouch = _defaultTouchForDirection(dir, _viewSize);
+    await _prepareTurn(dir, target, startTouch);
+    if (!mounted) return;
 
-    setState(() {
-      _dragProgress = nextProgress;
-    });
+    _animController.duration = duration;
+    final curved = CurvedAnimation(parent: _animController, curve: curve);
+    final tween = Tween<double>(begin: 0.0, end: 1.0).animate(curved);
+
+    void listener() {
+      if (!mounted) return;
+      setState(() {
+        _dragProgress = tween.value.clamp(0.0, 1.0);
+      });
+    }
+
+    tween.addListener(listener);
+    try {
+      await _animController.forward(from: 0.0);
+    } finally {
+      tween.removeListener(listener);
+    }
+
+    _completeTurn(commit: true);
   }
 
-  void _onPanEnd(DragEndDetails details) {
-    if (_dragDirection == 0 || _targetIndex == null) {
-      setState(() {
-        _dragDirection = 0;
-        _dragProgress = 0.0;
-        _targetIndex = null;
-      });
+  void _completeTurn({required bool commit}) {
+    final completedTarget = _targetIndex;
+    _releaseSnapshots();
+    _turnDirection = _TurnDirection.none;
+    _targetIndex = null;
+    _dragProgress = 0.0;
+    _animController.value = 0.0;
+
+    if (commit && completedTarget != null && completedTarget != _currentIndex) {
+      _currentIndex = _clampPage(completedTarget);
+      _controller._updateMetrics(
+        currentPage: _currentIndex,
+        pageCount: widget.pageCount,
+        notify: true,
+      );
+      widget.onPageChanged?.call(_currentIndex);
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Offset _defaultTouchForDirection(_TurnDirection dir, Size size) {
+    if (size.isEmpty) return Offset.zero;
+    final dy = size.height * 0.68;
+    if (dir == _TurnDirection.forward) {
+      final dx = _isRtl ? size.width * 0.92 : size.width * 0.08;
+      return Offset(dx, dy);
+    } else {
+      final dx = _isRtl ? size.width * 0.08 : size.width * 0.92;
+      return Offset(dx, dy);
+    }
+  }
+
+  bool _isForwardDrag(double dx) {
+    // في RTL: السحب لليسار (dx < 0) يقلب للأمام، والسحب لليمين (dx > 0) يرجع للخلف.
+    // في LTR: السحب لليسار (dx < 0) يقلب للأمام، والسحب لليمين (dx > 0) يرجع للخلف.
+    return dx < 0;
+  }
+
+  void _handlePanStart(DragStartDetails details) {
+    if (!widget.enableGesture || _viewSize.isEmpty || _animController.isAnimating) {
+      return;
+    }
+    _touchPoint = details.localPosition;
+  }
+
+  void _handlePanUpdate(DragUpdateDetails details) {
+    if (!widget.enableGesture || _viewSize.isEmpty || _animController.isAnimating) {
       return;
     }
 
-    final double vx = details.velocity.pixelsPerSecond.dx;
-    final bool flickForward = _isRtl
-        ? ((_dragDirection > 0 && vx < -220) || (_dragDirection < 0 && vx > 220))
-        : ((_dragDirection > 0 && vx > 220) || (_dragDirection < 0 && vx < -220));
+    _touchPoint = details.localPosition;
+    final deltaDx = details.delta.dx;
 
-    final bool shouldComplete = _dragProgress >= 0.34 || flickForward;
+    if (_turnDirection == _TurnDirection.none) {
+      if (deltaDx.abs() < 1.5) return;
+      final wantsForward = _isForwardDrag(deltaDx);
+      if (wantsForward && _currentIndex < widget.pageCount - 1) {
+        _prepareTurn(_TurnDirection.forward, _currentIndex + 1, _touchPoint);
+      } else if (!wantsForward && _currentIndex > 0) {
+        _prepareTurn(_TurnDirection.backward, _currentIndex - 1, _touchPoint);
+      }
+      return;
+    }
 
-    _animController.stop();
-    _animController.duration = const Duration(milliseconds: 260);
+    final width = _viewSize.width <= 1 ? 1.0 : _viewSize.width;
+    double nextProgress = _dragProgress;
 
-    if (shouldComplete) {
-      _curlAnimation = Tween<double>(begin: _dragProgress, end: 1.0).animate(
-        CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
-      );
-      _animController.forward(from: 0.0).whenComplete(() {
-        if (!mounted) return;
-        final int finalIdx =
-            (_targetIndex ?? _currentIndex).clamp(0, math.max(0, widget.pageCount - 1));
-        setState(() {
-          _currentIndex = finalIdx;
-          _targetIndex = null;
-          _dragDirection = 0;
-          _dragProgress = 0.0;
-        });
-        widget.controller.setIndexInternal(_currentIndex);
-        widget.onPageChanged?.call(_currentIndex);
-      });
-    } else {
-      final int? pendingTarget = _targetIndex;
-      _curlAnimation = Tween<double>(begin: _dragProgress, end: 0.0).animate(
-        CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
-      );
-      _animController.forward(from: 0.0).whenComplete(() {
-        if (!mounted) return;
-        if (pendingTarget != _targetIndex) return;
-        setState(() {
-          _targetIndex = null;
-          _dragDirection = 0;
-          _dragProgress = 0.0;
-        });
+    if (_turnDirection == _TurnDirection.forward) {
+      // في RTL: السحب لليسار يزيد التقدم (deltaDx < 0 => -deltaDx / width)
+      final signedStep = _isRtl ? (-deltaDx / width) : (-deltaDx / width);
+      nextProgress = (_dragProgress + signedStep).clamp(0.0, 1.0);
+    } else if (_turnDirection == _TurnDirection.backward) {
+      // الرجوع للخلف بالسحب لليمين (deltaDx > 0 => deltaDx / width)
+      final signedStep = _isRtl ? (deltaDx / width) : (deltaDx / width);
+      nextProgress = (_dragProgress + signedStep).clamp(0.0, 1.0);
+    }
+
+    if (nextProgress != _dragProgress) {
+      setState(() {
+        _dragProgress = nextProgress;
       });
     }
+  }
+
+  void _handlePanEnd(DragEndDetails details) {
+    if (!widget.enableGesture || _turnDirection == _TurnDirection.none) {
+      return;
+    }
+
+    final vx = details.velocity.pixelsPerSecond.dx;
+    final fastFlingForward =
+        _turnDirection == _TurnDirection.forward && vx < -320.0;
+    final fastFlingBackward =
+        _turnDirection == _TurnDirection.backward && vx > 320.0;
+
+    final shouldCommit = _dragProgress >= 0.42 || fastFlingForward || fastFlingBackward;
+
+    if (shouldCommit) {
+      _animController.duration = widget.animationDuration;
+      _animController.value = _dragProgress;
+      _animController.forward(from: _dragProgress).whenComplete(() {
+        _completeTurn(commit: true);
+      });
+    } else {
+      _animController.duration = const Duration(milliseconds: 240);
+      _animController.value = _dragProgress;
+      _animController.reverse(from: _dragProgress).whenComplete(() {
+        _completeTurn(commit: false);
+      });
+    }
+  }
+
+  BoxConstraints _resolveOuterConstraints(BoxConstraints incoming) {
+    BoxConstraints effective = widget.constraints ?? incoming;
+
+    if (widget.fillAvailableSpace) {
+      effective = effective.copyWith(
+        minWidth: effective.hasBoundedWidth ? effective.maxWidth : 0,
+        maxWidth: effective.hasBoundedWidth ? effective.maxWidth : double.infinity,
+        minHeight: effective.hasBoundedHeight ? effective.maxHeight : 0,
+        maxHeight: effective.hasBoundedHeight ? effective.maxHeight : double.infinity,
+      );
+    }
+
+    if (widget.width != null) {
+      effective = effective.copyWith(
+        minWidth: widget.width!,
+        maxWidth: widget.width!,
+      );
+    }
+    if (widget.height != null) {
+      effective = effective.copyWith(
+        minHeight: widget.height!,
+        maxHeight: widget.height!,
+      );
+    }
+
+    return effective;
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final double width = constraints.maxWidth;
-        final double height = constraints.maxHeight;
-        _viewSize = Size(width, height);
+      builder: (context, incomingConstraints) {
+        final resolved = _resolveOuterConstraints(incomingConstraints);
 
-        final BoxConstraints sheetConstraints = BoxConstraints(
-          minWidth: width,
-          maxWidth: width,
-          minHeight: height,
-          maxHeight: height,
-        );
+        return ConstrainedBox(
+          constraints: resolved,
+          child: LayoutBuilder(
+            builder: (context, innerConstraints) {
+              final width = innerConstraints.hasBoundedWidth
+                  ? innerConstraints.maxWidth
+                  : MediaQuery.sizeOf(context).width;
+              final height = innerConstraints.hasBoundedHeight
+                  ? innerConstraints.maxHeight
+                  : MediaQuery.sizeOf(context).height;
+              _viewSize = Size(width, height);
 
-        final int safeCurrent =
-            _currentIndex.clamp(0, math.max(0, widget.pageCount - 1));
-        final bool isFlipping =
-            _dragDirection != 0 && _targetIndex != null && _dragProgress > 0.001;
-        final int nextIdx = isFlipping
-            ? _targetIndex!.clamp(0, math.max(0, widget.pageCount - 1))
-            : safeCurrent;
+              final bool isTurning = _turnDirection != _TurnDirection.none &&
+                  _targetIndex != null &&
+                  !_isCapturing;
 
-        final Widget basePage = SizedBox(
-          width: width,
-          height: height,
-          child: widget.builder(context, safeCurrent, sheetConstraints),
-        );
-
-        return ColoredBox(
-          color: widget.paperColor,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: _onPanStart,
-              onPanUpdate: _onPanUpdate,
-              onPanEnd: _onPanEnd,
-              child: ClipRect(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    basePage,
-                    if (isFlipping) ...[
-                      Positioned.fill(
-                        child: widget.builder(
-                          context,
-                          nextIdx,
-                          sheetConstraints,
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _MushafPageCurlPainter(
-                              progress: _dragProgress,
-                              direction: _dragDirection,
-                              isRtl: _isRtl,
-                              cornerFactor: _cornerFactor,
-                              paperColor: widget.paperColor,
-                              isDoubleMode:
-                                  widget.flipMode == MushafFlipMode.double,
+              return SizedBox(
+                width: width,
+                height: height,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: _handlePanStart,
+                  onPanUpdate: _handlePanUpdate,
+                  onPanEnd: _handlePanEnd,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // طبقة التقاط الصفحة الحالية والصفحة المستهدفة أثناء التقليب فقط
+                      if (_turnDirection != _TurnDirection.none && _targetIndex != null)
+                        IgnorePointer(
+                          child: Offstage(
+                            offstage: false,
+                            child: Opacity(
+                              opacity: 0.001,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  RepaintBoundary(
+                                    key: _currentSnapshotKey,
+                                    child: SizedBox(
+                                      width: width,
+                                      height: height,
+                                      child: widget.pageBuilder(context, _currentIndex),
+                                    ),
+                                  ),
+                                  RepaintBoundary(
+                                    key: _nextSnapshotKey,
+                                    child: SizedBox(
+                                      width: width,
+                                      height: height,
+                                      child: widget.pageBuilder(context, _targetIndex!),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
+
+                      // العرض التفاعلي الحي عند عدم وجود تقليب نشط
+                      if (!isTurning)
+                        SizedBox(
+                          width: width,
+                          height: height,
+                          child: widget.pageBuilder(context, _currentIndex),
+                        ),
+
+                      // رسّام التقليب (أسلوب turnable_page: طي، ظل متدرج، وجه خلفي، وظل التجليد)
+                      if (isTurning)
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _TurnablePagePainter(
+                              size: _viewSize,
+                              progress: _dragProgress,
+                              touchPoint: _touchPoint,
+                              direction: _turnDirection,
+                              isRtl: _isRtl,
+                              bookMode: widget.bookMode,
+                              frontImage: _capturedFrontImage,
+                              backImage: _capturedBackImage,
+                              shadowColor: widget.shadowColor,
+                              spineShadowColor: widget.spineShadowColor,
+                              pageBackColor: widget.pageBackColor,
+                            ),
+                          ),
+                        ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         );
       },
@@ -402,154 +579,224 @@ class _MushafFlipViewState extends State<MushafFlipView>
   }
 }
 
-class _MushafPageCurlPainter extends CustomPainter {
-  final double progress;
-  final int direction;
-  final bool isRtl;
-  final double cornerFactor;
-  final Color paperColor;
-  final bool isDoubleMode;
-
-  _MushafPageCurlPainter({
+class _TurnablePagePainter extends CustomPainter {
+  _TurnablePagePainter({
+    required this.size,
     required this.progress,
+    required this.touchPoint,
     required this.direction,
     required this.isRtl,
-    required this.cornerFactor,
-    required this.paperColor,
-    required this.isDoubleMode,
+    required this.bookMode,
+    required this.frontImage,
+    required this.backImage,
+    required this.shadowColor,
+    required this.spineShadowColor,
+    required this.pageBackColor,
   });
 
+  final Size size;
+  final double progress;
+  final Offset touchPoint;
+  final _TurnDirection direction;
+  final bool isRtl;
+  final MushafBookMode bookMode;
+  final ui.Image? frontImage;
+  final ui.Image? backImage;
+  final Color shadowColor;
+  final Color spineShadowColor;
+  final Color pageBackColor;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0 || progress <= 0.0) return;
+  void paint(Canvas canvas, Size canvasSize) {
+    final w = canvasSize.width;
+    final h = canvasSize.height;
+    if (w <= 0 || h <= 0) return;
 
-    final double w = size.width;
-    final double h = size.height;
+    final fullRect = Rect.fromLTWH(0, 0, w, h);
 
-    // تحديد اتجاه تقدم حافة الطي بصرياً
-    // في RTL مع progress يزداد من 0 إلى 1:
-    // عند التقدم (+1): الورقة اليمنى تنثني نحو اليسار (من اليمين نحو اليسار).
-    // عند الرجوع (-1): الورقة اليسرى تنثني نحو اليمين.
-    final bool foldFromRightToLeft =
-        isRtl ? (direction > 0) : (direction < 0);
+    // 1. رسم الصفحة التالية (المكشوفة تحت الصفحة المنطوية)
+    if (backImage != null) {
+      _drawImageCover(canvas, backImage!, fullRect);
+    } else {
+      canvas.drawRect(fullRect, Paint()..color = pageBackColor);
+    }
 
-    final double foldX = foldFromRightToLeft
-        ? (w * (1.0 - progress)).clamp(0.0, w)
-        : (w * progress).clamp(0.0, w);
+    // 2. حساب موضع حافة الطي المائلة حسب نقطة اللمس ونسبة التقدم
+    final p = progress.clamp(0.0, 1.0);
+    final bool forwardFromRight =
+        (direction == _TurnDirection.forward && isRtl) ||
+        (direction == _TurnDirection.backward && !isRtl);
 
-    final double bendOffset =
-        math.sin(progress * math.pi) * (isDoubleMode ? 18.0 : 26.0);
-    final double topX =
-        (foldX + (cornerFactor - 0.5) * bendOffset).clamp(0.0, w);
-    final double bottomX =
-        (foldX - (cornerFactor - 0.5) * bendOffset).clamp(0.0, w);
+    final double foldX = forwardFromRight ? (w * (1.0 - p)) : (w * p);
+    final double dyRatio = ((touchPoint.dy / (h == 0 ? 1 : h)) - 0.5).clamp(-0.5, 0.5);
+    final double tiltOffset = dyRatio * 56.0 * math.sin(p * math.pi);
 
-    final Path foldPath = Path();
-    if (foldFromRightToLeft) {
-      foldPath
-        ..moveTo(topX, 0)
-        ..quadraticBezierTo(foldX, h * 0.5, bottomX, h)
-        ..lineTo(w, h)
-        ..lineTo(w, 0)
+    final Offset topFold = Offset((foldX + tiltOffset).clamp(0.0, w), 0.0);
+    final Offset bottomFold = Offset((foldX - tiltOffset).clamp(0.0, w), h);
+
+    // 3. رسم الجزء المتبقي الثابت من الصفحة الحالية
+    final Path remainingPath = Path();
+    if (forwardFromRight) {
+      remainingPath
+        ..moveTo(0, 0)
+        ..lineTo(topFold.dx, topFold.dy)
+        ..lineTo(bottomFold.dx, bottomFold.dy)
+        ..lineTo(0, h)
         ..close();
     } else {
-      foldPath
-        ..moveTo(topX, 0)
-        ..quadraticBezierTo(foldX, h * 0.5, bottomX, h)
-        ..lineTo(0, h)
-        ..lineTo(0, 0)
+      remainingPath
+        ..moveTo(topFold.dx, topFold.dy)
+        ..lineTo(w, 0)
+        ..lineTo(w, h)
+        ..lineTo(bottomFold.dx, bottomFold.dy)
         ..close();
     }
 
-    // ظل الورقة المنثنية فوق الصفحة التالية
-    final double shadowWidth = (isDoubleMode ? 28.0 : 42.0) *
-        math.sin(progress * math.pi).clamp(0.2, 1.0);
-    final Rect shadowRect = foldFromRightToLeft
-        ? Rect.fromLTRB((foldX - shadowWidth).clamp(0.0, w), 0, foldX, h)
-        : Rect.fromLTRB(foldX, 0, (foldX + shadowWidth).clamp(0.0, w), h);
-
-    if (shadowRect.width > 0.5) {
-      final Paint shadowPaint = Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(foldFromRightToLeft ? shadowRect.right : shadowRect.left, 0),
-          Offset(foldFromRightToLeft ? shadowRect.left : shadowRect.right, 0),
-          [
-            Colors.black.withValues(alpha: 0.28),
-            Colors.black.withValues(alpha: 0.08),
-            Colors.transparent,
-          ],
-          const [0.0, 0.45, 1.0],
-        );
-      canvas.drawRect(shadowRect, shadowPaint);
-    }
-
-    // طيّة الورقة نفسها بإضاءة وتدرج خفيف للورق
     canvas.save();
-    canvas.clipPath(foldPath);
-
-    final Paint curlSurfacePaint = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(topX, 0),
-        Offset(
-          foldFromRightToLeft
-              ? (topX + 48.0).clamp(0.0, w)
-              : (topX - 48.0).clamp(0.0, w),
-          0,
-        ),
-        [
-          Color.alphaBlend(Colors.white.withValues(alpha: 0.52), paperColor),
-          Color.alphaBlend(Colors.black.withValues(alpha: 0.14), paperColor),
-          paperColor.withValues(alpha: 0.0),
-        ],
-        const [0.0, 0.35, 1.0],
-      );
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), curlSurfacePaint);
-
-    // خط حافة الطي الواضح
-    canvas.drawLine(
-      Offset(topX, 0),
-      Offset(bottomX, h),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.22)
-        ..strokeWidth = 1.4,
-    );
-
+    canvas.clipPath(remainingPath);
+    if (frontImage != null) {
+      _drawImageCover(canvas, frontImage!, fullRect);
+    } else {
+      canvas.drawRect(fullRect, Paint()..color = pageBackColor);
+    }
     canvas.restore();
 
-    // في الوضع المزدوج (صفحتان أفقياً)، نرسم ظل التجليد في المنتصف
-    if (isDoubleMode) {
+    // 4. رسم الظل المتدرج على الصفحة المكشوفة تحته بجوار حافة الطي
+    final double shadowWidth = (36.0 + 44.0 * math.sin(p * math.pi)).clamp(12.0, w * 0.35);
+    final Rect shadowRect = forwardFromRight
+        ? Rect.fromLTWH((bottomFold.dx - shadowWidth).clamp(0.0, w), 0, shadowWidth, h)
+        : Rect.fromLTWH(topFold.dx.clamp(0.0, w), 0, shadowWidth, h);
+
+    final Gradient foldShadowGradient = LinearGradient(
+      begin: forwardFromRight ? Alignment.centerRight : Alignment.centerLeft,
+      end: forwardFromRight ? Alignment.centerLeft : Alignment.centerRight,
+      colors: [
+        shadowColor.withOpacity((shadowColor.opacity * (0.35 + 0.65 * math.sin(p * math.pi))).clamp(0.0, 1.0)),
+        shadowColor.withOpacity(0.0),
+      ],
+    );
+    canvas.drawRect(
+      shadowRect,
+      Paint()..shader = foldShadowGradient.createShader(shadowRect),
+    );
+
+    // 5. رسم الجزء المنطوي من الصفحة مع وجه خلفي وتدرج إضاءة
+    final double flapWidth = forwardFromRight
+        ? (w - bottomFold.dx).abs()
+        : topFold.dx.abs();
+
+    if (flapWidth > 1.0 && p > 0.005) {
+      final Path flapPath = Path();
+      if (forwardFromRight) {
+        final double outerTopX = (topFold.dx + flapWidth * 0.72).clamp(0.0, w);
+        final double outerBottomX = (bottomFold.dx + flapWidth * 0.72).clamp(0.0, w);
+        flapPath
+          ..moveTo(topFold.dx, topFold.dy)
+          ..lineTo(outerTopX, 0)
+          ..lineTo(outerBottomX, h)
+          ..lineTo(bottomFold.dx, bottomFold.dy)
+          ..close();
+      } else {
+        final double outerTopX = (topFold.dx - flapWidth * 0.72).clamp(0.0, w);
+        final double outerBottomX = (bottomFold.dx - flapWidth * 0.72).clamp(0.0, w);
+        flapPath
+          ..moveTo(topFold.dx, topFold.dy)
+          ..lineTo(outerTopX, 0)
+          ..lineTo(outerBottomX, h)
+          ..lineTo(bottomFold.dx, bottomFold.dy)
+          ..close();
+      }
+
+      canvas.save();
+      canvas.clipPath(flapPath);
+
+      // وجه خلفي للورقة مع تدرج خفيف يعطي عمق الانحناء
+      final Gradient flapShade = LinearGradient(
+        begin: forwardFromRight ? Alignment.centerLeft : Alignment.centerRight,
+        end: forwardFromRight ? Alignment.centerRight : Alignment.centerLeft,
+        colors: [
+          Colors.black.withOpacity(0.22),
+          pageBackColor.withOpacity(0.92),
+          Colors.black.withOpacity(0.10),
+        ],
+      );
+      canvas.drawRect(
+        fullRect,
+        Paint()..shader = flapShade.createShader(fullRect),
+      );
+
+      // انعكاس خفيف للورقة الملتوية لإظهار حركتها
+      if (frontImage != null) {
+        canvas.save();
+        canvas.translate(topFold.dx, 0);
+        canvas.scale(forwardFromRight ? -0.35 : 0.35, 1.0);
+        canvas.translate(-topFold.dx, 0);
+        canvas.drawImageRect(
+          frontImage!,
+          Rect.fromLTWH(0, 0, frontImage!.width.toDouble(), frontImage!.height.toDouble()),
+          fullRect,
+          Paint()..color = Colors.white.withOpacity(0.22),
+        );
+        canvas.restore();
+      }
+
+      canvas.restore();
+
+      // خط الطي الناعم
+      canvas.drawLine(
+        topFold,
+        bottomFold,
+        Paint()
+          ..color = Colors.black.withOpacity(0.28)
+          ..strokeWidth = 1.4,
+      );
+    }
+
+    // 6. ظل التجليد الأوسط في الوضع المزدوج
+    if (bookMode == MushafBookMode.doublePage) {
       final double midX = w * 0.5;
-      final Rect spineRect = Rect.fromLTRB(
-        (midX - 10.0).clamp(0.0, w),
-        0,
-        (midX + 10.0).clamp(0.0, w),
-        h,
+      final Rect spineRect = Rect.fromLTWH(midX - 14.0, 0, 28.0, h);
+      final Gradient spineGradient = LinearGradient(
+        colors: [
+          spineShadowColor.withOpacity(0.0),
+          spineShadowColor,
+          spineShadowColor.withOpacity(0.0),
+        ],
       );
       canvas.drawRect(
         spineRect,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset(spineRect.left, 0),
-            Offset(spineRect.right, 0),
-            [
-              Colors.transparent,
-              Colors.black.withValues(alpha: 0.14),
-              Colors.black.withValues(alpha: 0.22),
-              Colors.black.withValues(alpha: 0.14),
-              Colors.transparent,
-            ],
-            const [0.0, 0.3, 0.5, 0.7, 1.0],
-          ),
+        Paint()..shader = spineGradient.createShader(spineRect),
       );
     }
   }
 
+  void _drawImageCover(Canvas canvas, ui.Image image, Rect targetRect) {
+    final srcRect = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
+    canvas.drawImageRect(
+      image,
+      srcRect,
+      targetRect,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+  }
+
   @override
-  bool shouldRepaint(covariant _MushafPageCurlPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.direction != direction ||
-      oldDelegate.isRtl != isRtl ||
-      oldDelegate.cornerFactor != cornerFactor ||
-      oldDelegate.paperColor != paperColor ||
-      oldDelegate.isDoubleMode != isDoubleMode;
+  bool shouldRepaint(covariant _TurnablePagePainter oldDelegate) {
+    return oldDelegate.size != size ||
+        oldDelegate.progress != progress ||
+        oldDelegate.touchPoint != touchPoint ||
+        oldDelegate.direction != direction ||
+        oldDelegate.isRtl != isRtl ||
+        oldDelegate.bookMode != bookMode ||
+        oldDelegate.frontImage != frontImage ||
+        oldDelegate.backImage != backImage ||
+        oldDelegate.shadowColor != shadowColor ||
+        oldDelegate.spineShadowColor != spineShadowColor ||
+        oldDelegate.pageBackColor != pageBackColor;
+  }
 }
