@@ -7,7 +7,9 @@ import '../enums/page_flip_event.dart';
 import '../event/event_object.dart';
 import '../flip/flip_process.dart';
 import '../flip/flip_settings.dart';
+import '../model/page_rect.dart';
 import '../model/point.dart';
+import '../model/rect_points.dart';
 import '../render/render_page.dart';
 
 class PageFlip {
@@ -24,7 +26,8 @@ class PageFlip {
     flipProcess = FlipProcess(this, _PlaceholderRenderPage(_settings));
   }
 
-  RenderPage? get renderNullable => render is _PlaceholderRenderPage ? null : render;
+  RenderPage? get renderNullable =>
+      render is _PlaceholderRenderPage ? null : render;
 
   FlipSettings get getSettings => _settings;
 
@@ -78,7 +81,8 @@ class PageFlip {
 
   bool canFlipPrev() => flipProcess.checkDirection(FlipDirection.back);
 
-  bool isPointOnCorners(Point globalPos) => flipProcess.isPointOnCorners(globalPos);
+  bool isPointOnCorners(Point globalPos) =>
+      flipProcess.isPointOnCorners(globalPos);
 
   void hoverCorner(Point globalPos) {
     final r = render;
@@ -115,7 +119,7 @@ class PageFlip {
 
   void flipNext([FlipCorner corner = FlipCorner.top]) {
     flipProcess.flipNext(corner);
-    if (render is dynamic) {
+    if (render != null) {
       try {
         (render as dynamic).ensureAnimating();
       } catch (_) {}
@@ -124,7 +128,7 @@ class PageFlip {
 
   void flipPrev([FlipCorner corner = FlipCorner.top]) {
     flipProcess.flipPrev(corner);
-    if (render is dynamic) {
+    if (render != null) {
       try {
         (render as dynamic).ensureAnimating();
       } catch (_) {}
@@ -133,7 +137,7 @@ class PageFlip {
 
   void flip(int pageIndex, [FlipCorner corner = FlipCorner.top]) {
     flipProcess.flipToPage(pageIndex, corner);
-    if (render is dynamic) {
+    if (render != null) {
       try {
         (render as dynamic).ensureAnimating();
       } catch (_) {}
@@ -177,7 +181,7 @@ class PageFlip {
     final rect = render!.getRect();
     final pt = Point(rect.left + rect.pageWidth * 2 - 20, 20);
     flipProcess.showCorner(pt, cornerSize: 36);
-    if (render is dynamic) {
+    if (render != null) {
       try {
         (render as dynamic).ensureAnimating();
       } catch (_) {}
@@ -185,7 +189,7 @@ class PageFlip {
     _peekTimer?.cancel();
     _peekTimer = Timer(const Duration(milliseconds: 500), () {
       flipProcess.releaseCorner();
-      if (render is dynamic) {
+      if (render != null) {
         try {
           (render as dynamic).ensureAnimating();
         } catch (_) {}
@@ -223,7 +227,7 @@ class _PlaceholderRenderPage implements RenderPage {
   @override
   dynamic getDirection() => null;
   @override
-  dynamic getRect() => throw StateError('RenderPage not attached');
+  PageRect getRect() => throw StateError('RenderPage not attached');
   @override
   FlipSettings getSettings() => _s;
   @override
@@ -247,7 +251,7 @@ class _PlaceholderRenderPage implements RenderPage {
   @override
   Point? convertToGlobal(Point? pos, [direction]) => pos;
   @override
-  dynamic convertRectToGlobal(rect, [direction]) => rect;
+  RectPoints convertRectToGlobal(RectPoints rect, [direction]) => rect;
   @override
   void updateApp(PageFlip app) {}
 }
