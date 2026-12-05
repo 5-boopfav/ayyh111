@@ -252,92 +252,96 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         ? 'السورة'
         : widget.surahNames[pageIndex % widget.surahNames.length];
 
-    return Container(
-      color: _paperColor,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border.all(color: _frameColor, width: 2.0),
-                borderRadius: BorderRadius.circular(8.0),
-              ),
-              padding: const EdgeInsets.all(6.0),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'الجزء $juzForPage',
-                        style: TextStyle(
-                          color: _inkColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
+    return SizedBox.expand(
+      child: Container(
+        color: _paperColor,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: _frameColor, width: 2.0),
+                  borderRadius: BorderRadius.circular(8.0),
+                ),
+                padding: const EdgeInsets.all(6.0),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'الجزء $juzForPage',
+                          style: TextStyle(
+                            color: _inkColor,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
                         ),
-                      ),
-                      Text(
-                        surahForPage,
-                        style: TextStyle(
-                          color: _inkColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                        Text(
+                          surahForPage,
+                          style: TextStyle(
+                            color: _inkColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'صفحة ${pageIndex + 1}',
-                        style: TextStyle(
-                          color: _inkColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                        Text(
+                          'صفحة ${pageIndex + 1}',
+                          style: TextStyle(
+                            color: _inkColor,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6.0),
-                      child: _buildPageImageWithFallback(
-                        pageIndex,
-                        juzForPage,
-                        surahForPage,
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: SizedBox.expand(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6.0),
+                          child: _buildPageImageWithFallback(
+                            pageIndex,
+                            juzForPage,
+                            surahForPage,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (isBookmarked)
-            Positioned(
-              top: 0,
-              left: 24,
-              child: GestureDetector(
-                onTap: _toggleBookmark,
-                child: Container(
-                  width: 14,
-                  height: 68,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFD32F2F),
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(6),
-                      bottomRight: Radius.circular(6),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 4,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
-        ],
+            if (isBookmarked)
+              Positioned(
+                top: 0,
+                left: 24,
+                child: GestureDetector(
+                  onTap: _toggleBookmark,
+                  child: Container(
+                    width: 14,
+                    height: 68,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFD32F2F),
+                      borderRadius: BorderRadius.only(
+                        bottomLeft: Radius.circular(6),
+                        bottomRight: Radius.circular(6),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -394,35 +398,64 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                 ),
               ),
               Expanded(
-                child: MushafFlipView(
-                  controller: _flipController,
-                  pageCount: widget.totalPages,
-                  initialPage: _currentPage,
-                  textDirection: TextDirection.rtl,
-                  bookMode: bookMode,
-                  fillAvailableSpace: true,
-                  pageBackColor: _paperColor,
-                  onPageChanged: (page) {
-                    setState(() {
-                      _currentPage = page;
-                    });
-                    _triggerFlipFeedback();
-                    _saveCurrentPage(page);
-                    _emitProgress(page);
-                  },
-                  pageBuilder: (context, index) {
-                    if (!isLandscape) {
-                      return _buildSingleMushafPage(context, index);
-                    }
-                    final nextIndex =
-                        (index + 1) < widget.totalPages ? index + 1 : index;
-                    return Row(
-                      children: [
-                        Expanded(child: _buildSingleMushafPage(context, index)),
-                        Expanded(
-                          child: _buildSingleMushafPage(context, nextIndex),
+                child: LayoutBuilder(
+                  builder: (context, flipConstraints) {
+                    final double availableW = flipConstraints.hasBoundedWidth &&
+                            flipConstraints.maxWidth.isFinite
+                        ? flipConstraints.maxWidth
+                        : MediaQuery.sizeOf(context).width;
+                    final double availableH = flipConstraints.hasBoundedHeight &&
+                            flipConstraints.maxHeight.isFinite
+                        ? flipConstraints.maxHeight
+                        : MediaQuery.sizeOf(context).height;
+
+                    return SizedBox(
+                      width: availableW,
+                      height: availableH,
+                      child: MushafFlipView(
+                        controller: _flipController,
+                        pageCount: widget.totalPages,
+                        initialPage: _currentPage,
+                        textDirection: TextDirection.rtl,
+                        bookMode: bookMode,
+                        width: availableW,
+                        height: availableH,
+                        constraints: BoxConstraints.tightFor(
+                          width: availableW,
+                          height: availableH,
                         ),
-                      ],
+                        fillAvailableSpace: true,
+                        pageBackColor: _paperColor,
+                        onPageChanged: (page) {
+                          setState(() {
+                            _currentPage = page;
+                          });
+                          _triggerFlipFeedback();
+                          _saveCurrentPage(page);
+                          _emitProgress(page);
+                        },
+                        pageBuilder: (context, index) {
+                          if (!isLandscape) {
+                            return _buildSingleMushafPage(context, index);
+                          }
+                          final nextIndex = (index + 1) < widget.totalPages
+                              ? index + 1
+                              : index;
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: _buildSingleMushafPage(context, index),
+                              ),
+                              Expanded(
+                                child: _buildSingleMushafPage(
+                                  context,
+                                  nextIndex,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                     );
                   },
                 ),
