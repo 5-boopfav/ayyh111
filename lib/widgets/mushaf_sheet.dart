@@ -41,7 +41,10 @@ class MushafSingleSheet extends StatelessWidget {
     final bool isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;
 
-    final double horizontalSafePad = isPortrait ? 14.0 : 8.0;
+    // هوامش خفيفة جداً لمحاذاة صورة الآيات لحدود الإطار دون الإخلال بزخرفة الإطار
+    final double horizontalPad = isPortrait ? 13.0 : 12.0;
+    final double topPad = isPortrait ? 25.0 : 25.0;
+    final double bottomPad = isPortrait ? 13.0 : 13.0;
 
     final Widget sheetBody = CustomPaint(
       painter: _OrnateMushafFramePainter(
@@ -58,67 +61,64 @@ class MushafSingleSheet extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          horizontalSafePad,
-          isPortrait ? 22.0 : 24.0,
-          horizontalSafePad,
-          isPortrait ? 14.0 : 16.0,
+          horizontalPad,
+          topPad,
+          horizontalPad,
+          bottomPad,
         ),
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: pageAspectRatio,
-            child: Image.asset(
-              assetPath,
-              fit: BoxFit.contain,
-              alignment: Alignment.center,
-              width: double.infinity,
-              height: double.infinity,
-              gaplessPlayback: true,
-              errorBuilder: (context, error, stackTrace) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.auto_stories,
-                          size: 44,
-                          color: palette.outerFrame.withValues(alpha: 0.75),
+        child: SizedBox.expand(
+          child: Image.asset(
+            assetPath,
+            fit: BoxFit.fill,
+            alignment: Alignment.center,
+            width: double.infinity,
+            height: double.infinity,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.auto_stories,
+                        size: 44,
+                        color: palette.outerFrame.withValues(alpha: 0.75),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'صفحة الختمة رقم $pageNumber من 604',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: palette.ink,
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'صفحة الختمة رقم $pageNumber من 604',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: palette.ink,
-                          ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        assetPath,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: palette.ink.withValues(alpha: 0.65),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          assetPath,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: palette.ink.withValues(alpha: 0.65),
-                          ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$error',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.red,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$error',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.red,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),
