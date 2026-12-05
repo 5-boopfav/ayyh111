@@ -13,8 +13,8 @@ class BookPageImpl extends BookPage {
         _drawingDensity = density,
         _orientation = orientation;
 
-  static int? frontCoverSideIndex;
-  static int? backCoverSideIndex;
+  static int frontCoverSideIndex = 0;
+  static int backCoverSideIndex = 0;
 
   @override
   final int index;
