@@ -1,4 +1,4 @@
-import '../enums/flip_direction.dart';
+import '../enums/turnable_enums.dart';
 
 class Point {
   final double x;
