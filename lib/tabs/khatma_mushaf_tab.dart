@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mushaf_flip/mushaf_flip_kit.dart';
@@ -16,10 +17,16 @@ class KhatmaMushafTab extends StatefulWidget {
       'الأنعام',
       'الأعراف',
     ],
+    this.soundEnabled = true,
+    this.vibrationEnabled = true,
+    this.onProgressChanged,
   });
 
   final int totalPages;
   final List<String> surahNames;
+  final bool soundEnabled;
+  final bool vibrationEnabled;
+  final ValueChanged<int>? onProgressChanged;
 
   @override
   State<KhatmaMushafTab> createState() => _KhatmaMushafTabState();
@@ -51,6 +58,15 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     super.dispose();
   }
 
+  void _triggerFlipFeedback() {
+    if (widget.soundEnabled) {
+      SystemSound.play(SystemSoundType.click);
+    }
+    if (widget.vibrationEnabled) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
   Future<void> _loadSavedState() async {
     final prefs = await SharedPreferences.getInstance();
     final savedPage = (prefs.getInt(_prefCurrentPageKey) ?? 0)
@@ -67,6 +83,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       _themeIndex = savedTheme;
     });
     await _flipController.jumpToPage(savedPage);
+    if (!mounted) return;
+    widget.onProgressChanged?.call(savedPage);
   }
 
   Future<void> _saveCurrentPage(int page) async {
@@ -149,7 +167,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // الإطار الزخرفي مع محاذاة حدود صورة الآيات وتكبيرها لملء المساحة
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Container(
@@ -218,8 +235,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
               ),
             ),
           ),
-
-          // الحبل الأحمر للعلامة المرجعية
           if (isBookmarked)
             Positioned(
               top: 0,
@@ -265,7 +280,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         body: SafeArea(
           child: Column(
             children: [
-              // شريط السورة والجزء والورد اليومي والثيم والعلامة
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 child: Wrap(
@@ -303,8 +317,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   ],
                 ),
               ),
-
-              // منطقة المصحف بكامل الأبعاد المتاحة (ملء الشاشة)
               Expanded(
                 child: MushafFlipView(
                   controller: _flipController,
@@ -318,7 +330,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     setState(() {
                       _currentPage = page;
                     });
+                    _triggerFlipFeedback();
                     _saveCurrentPage(page);
+                    widget.onProgressChanged?.call(page);
                   },
                   pageBuilder: (context, index) {
                     if (!isLandscape) {
