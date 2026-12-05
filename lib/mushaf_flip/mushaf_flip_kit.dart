@@ -162,7 +162,8 @@ class _MushafFlipViewState extends State<MushafFlipView>
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
-    _controller = widget.controller ?? MushafFlipController(initialPage: widget.initialPage);
+    _controller = widget.controller ??
+        MushafFlipController(initialPage: widget.initialPage);
     _currentIndex = _clampPage(
       _ownsController ? widget.initialPage : _controller.currentPage,
     );
@@ -190,7 +191,8 @@ class _MushafFlipViewState extends State<MushafFlipView>
         _controller.dispose();
       }
       _ownsController = widget.controller == null;
-      _controller = widget.controller ?? MushafFlipController(initialPage: _currentIndex);
+      _controller = widget.controller ??
+          MushafFlipController(initialPage: _currentIndex);
       _controller._attach(this);
     }
 
@@ -231,20 +233,27 @@ class _MushafFlipViewState extends State<MushafFlipView>
   }
 
   Future<ui.Image?> _captureBoundary(GlobalKey key) async {
-    final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    final boundary =
+        key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null || !boundary.attached) return null;
+    final pixelRatio =
+        (MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0).clamp(1.0, 2.5);
     if (boundary.debugNeedsPaint || boundary.size.isEmpty) {
       await WidgetsBinding.instance.endOfFrame;
     }
-    final pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    if (!mounted || !boundary.attached) return null;
     try {
-      return await boundary.toImage(pixelRatio: pixelRatio.clamp(1.0, 2.5));
+      return await boundary.toImage(pixelRatio: pixelRatio);
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> _prepareTurn(_TurnDirection direction, int targetPage, Offset touch) async {
+  Future<void> _prepareTurn(
+    _TurnDirection direction,
+    int targetPage,
+    Offset touch,
+  ) async {
     if (_isCapturing) return;
     _isCapturing = true;
     _releaseSnapshots();
@@ -306,7 +315,8 @@ class _MushafFlipViewState extends State<MushafFlipView>
       _animController.stop();
     }
 
-    final dir = target > _currentIndex ? _TurnDirection.forward : _TurnDirection.backward;
+    final dir =
+        target > _currentIndex ? _TurnDirection.forward : _TurnDirection.backward;
     final startTouch = _defaultTouchForDirection(dir, _viewSize);
     await _prepareTurn(dir, target, startTouch);
     if (!mounted) return;
@@ -368,20 +378,22 @@ class _MushafFlipViewState extends State<MushafFlipView>
   }
 
   bool _isForwardDrag(double dx) {
-    // في RTL: السحب لليسار (dx < 0) يقلب للأمام، والسحب لليمين (dx > 0) يرجع للخلف.
-    // في LTR: السحب لليسار (dx < 0) يقلب للأمام، والسحب لليمين (dx > 0) يرجع للخلف.
     return dx < 0;
   }
 
   void _handlePanStart(DragStartDetails details) {
-    if (!widget.enableGesture || _viewSize.isEmpty || _animController.isAnimating) {
+    if (!widget.enableGesture ||
+        _viewSize.isEmpty ||
+        _animController.isAnimating) {
       return;
     }
     _touchPoint = details.localPosition;
   }
 
   void _handlePanUpdate(DragUpdateDetails details) {
-    if (!widget.enableGesture || _viewSize.isEmpty || _animController.isAnimating) {
+    if (!widget.enableGesture ||
+        _viewSize.isEmpty ||
+        _animController.isAnimating) {
       return;
     }
 
@@ -403,12 +415,10 @@ class _MushafFlipViewState extends State<MushafFlipView>
     double nextProgress = _dragProgress;
 
     if (_turnDirection == _TurnDirection.forward) {
-      // في RTL: السحب لليسار يزيد التقدم (deltaDx < 0 => -deltaDx / width)
-      final signedStep = _isRtl ? (-deltaDx / width) : (-deltaDx / width);
+      final signedStep = -deltaDx / width;
       nextProgress = (_dragProgress + signedStep).clamp(0.0, 1.0);
     } else if (_turnDirection == _TurnDirection.backward) {
-      // الرجوع للخلف بالسحب لليمين (deltaDx > 0 => deltaDx / width)
-      final signedStep = _isRtl ? (deltaDx / width) : (deltaDx / width);
+      final signedStep = deltaDx / width;
       nextProgress = (_dragProgress + signedStep).clamp(0.0, 1.0);
     }
 
@@ -430,7 +440,8 @@ class _MushafFlipViewState extends State<MushafFlipView>
     final fastFlingBackward =
         _turnDirection == _TurnDirection.backward && vx > 320.0;
 
-    final shouldCommit = _dragProgress >= 0.42 || fastFlingForward || fastFlingBackward;
+    final shouldCommit =
+        _dragProgress >= 0.42 || fastFlingForward || fastFlingBackward;
 
     if (shouldCommit) {
       _animController.duration = widget.animationDuration;
@@ -453,9 +464,11 @@ class _MushafFlipViewState extends State<MushafFlipView>
     if (widget.fillAvailableSpace) {
       effective = effective.copyWith(
         minWidth: effective.hasBoundedWidth ? effective.maxWidth : 0,
-        maxWidth: effective.hasBoundedWidth ? effective.maxWidth : double.infinity,
+        maxWidth:
+            effective.hasBoundedWidth ? effective.maxWidth : double.infinity,
         minHeight: effective.hasBoundedHeight ? effective.maxHeight : 0,
-        maxHeight: effective.hasBoundedHeight ? effective.maxHeight : double.infinity,
+        maxHeight:
+            effective.hasBoundedHeight ? effective.maxHeight : double.infinity,
       );
     }
 
@@ -508,8 +521,8 @@ class _MushafFlipViewState extends State<MushafFlipView>
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      // طبقة التقاط الصفحة الحالية والصفحة المستهدفة أثناء التقليب فقط
-                      if (_turnDirection != _TurnDirection.none && _targetIndex != null)
+                      if (_turnDirection != _TurnDirection.none &&
+                          _targetIndex != null)
                         IgnorePointer(
                           child: Offstage(
                             offstage: false,
@@ -523,7 +536,10 @@ class _MushafFlipViewState extends State<MushafFlipView>
                                     child: SizedBox(
                                       width: width,
                                       height: height,
-                                      child: widget.pageBuilder(context, _currentIndex),
+                                      child: widget.pageBuilder(
+                                        context,
+                                        _currentIndex,
+                                      ),
                                     ),
                                   ),
                                   RepaintBoundary(
@@ -531,7 +547,10 @@ class _MushafFlipViewState extends State<MushafFlipView>
                                     child: SizedBox(
                                       width: width,
                                       height: height,
-                                      child: widget.pageBuilder(context, _targetIndex!),
+                                      child: widget.pageBuilder(
+                                        context,
+                                        _targetIndex!,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -539,16 +558,12 @@ class _MushafFlipViewState extends State<MushafFlipView>
                             ),
                           ),
                         ),
-
-                      // العرض التفاعلي الحي عند عدم وجود تقليب نشط
                       if (!isTurning)
                         SizedBox(
                           width: width,
                           height: height,
                           child: widget.pageBuilder(context, _currentIndex),
                         ),
-
-                      // رسّام التقليب (أسلوب turnable_page: طي، ظل متدرج، وجه خلفي، وظل التجليد)
                       if (isTurning)
                         Positioned.fill(
                           child: CustomPaint(
@@ -614,27 +629,25 @@ class _TurnablePagePainter extends CustomPainter {
 
     final fullRect = Rect.fromLTWH(0, 0, w, h);
 
-    // 1. رسم الصفحة التالية (المكشوفة تحت الصفحة المنطوية)
     if (backImage != null) {
       _drawImageCover(canvas, backImage!, fullRect);
     } else {
       canvas.drawRect(fullRect, Paint()..color = pageBackColor);
     }
 
-    // 2. حساب موضع حافة الطي المائلة حسب نقطة اللمس ونسبة التقدم
     final p = progress.clamp(0.0, 1.0);
     final bool forwardFromRight =
         (direction == _TurnDirection.forward && isRtl) ||
-        (direction == _TurnDirection.backward && !isRtl);
+            (direction == _TurnDirection.backward && !isRtl);
 
     final double foldX = forwardFromRight ? (w * (1.0 - p)) : (w * p);
-    final double dyRatio = ((touchPoint.dy / (h == 0 ? 1 : h)) - 0.5).clamp(-0.5, 0.5);
+    final double dyRatio =
+        ((touchPoint.dy / (h == 0 ? 1 : h)) - 0.5).clamp(-0.5, 0.5);
     final double tiltOffset = dyRatio * 56.0 * math.sin(p * math.pi);
 
     final Offset topFold = Offset((foldX + tiltOffset).clamp(0.0, w), 0.0);
     final Offset bottomFold = Offset((foldX - tiltOffset).clamp(0.0, w), h);
 
-    // 3. رسم الجزء المتبقي الثابت من الصفحة الحالية
     final Path remainingPath = Path();
     if (forwardFromRight) {
       remainingPath
@@ -661,18 +674,26 @@ class _TurnablePagePainter extends CustomPainter {
     }
     canvas.restore();
 
-    // 4. رسم الظل المتدرج على الصفحة المكشوفة تحته بجوار حافة الطي
-    final double shadowWidth = (36.0 + 44.0 * math.sin(p * math.pi)).clamp(12.0, w * 0.35);
+    final double shadowWidth =
+        (36.0 + 44.0 * math.sin(p * math.pi)).clamp(12.0, w * 0.35);
     final Rect shadowRect = forwardFromRight
-        ? Rect.fromLTWH((bottomFold.dx - shadowWidth).clamp(0.0, w), 0, shadowWidth, h)
+        ? Rect.fromLTWH(
+            (bottomFold.dx - shadowWidth).clamp(0.0, w),
+            0,
+            shadowWidth,
+            h,
+          )
         : Rect.fromLTWH(topFold.dx.clamp(0.0, w), 0, shadowWidth, h);
 
     final Gradient foldShadowGradient = LinearGradient(
       begin: forwardFromRight ? Alignment.centerRight : Alignment.centerLeft,
       end: forwardFromRight ? Alignment.centerLeft : Alignment.centerRight,
       colors: [
-        shadowColor.withOpacity((shadowColor.opacity * (0.35 + 0.65 * math.sin(p * math.pi))).clamp(0.0, 1.0)),
-        shadowColor.withOpacity(0.0),
+        shadowColor.withValues(
+          alpha: (shadowColor.a * (0.35 + 0.65 * math.sin(p * math.pi)))
+              .clamp(0.0, 1.0),
+        ),
+        shadowColor.withValues(alpha: 0.0),
       ],
     );
     canvas.drawRect(
@@ -680,16 +701,15 @@ class _TurnablePagePainter extends CustomPainter {
       Paint()..shader = foldShadowGradient.createShader(shadowRect),
     );
 
-    // 5. رسم الجزء المنطوي من الصفحة مع وجه خلفي وتدرج إضاءة
-    final double flapWidth = forwardFromRight
-        ? (w - bottomFold.dx).abs()
-        : topFold.dx.abs();
+    final double flapWidth =
+        forwardFromRight ? (w - bottomFold.dx).abs() : topFold.dx.abs();
 
     if (flapWidth > 1.0 && p > 0.005) {
       final Path flapPath = Path();
       if (forwardFromRight) {
         final double outerTopX = (topFold.dx + flapWidth * 0.72).clamp(0.0, w);
-        final double outerBottomX = (bottomFold.dx + flapWidth * 0.72).clamp(0.0, w);
+        final double outerBottomX =
+            (bottomFold.dx + flapWidth * 0.72).clamp(0.0, w);
         flapPath
           ..moveTo(topFold.dx, topFold.dy)
           ..lineTo(outerTopX, 0)
@@ -698,7 +718,8 @@ class _TurnablePagePainter extends CustomPainter {
           ..close();
       } else {
         final double outerTopX = (topFold.dx - flapWidth * 0.72).clamp(0.0, w);
-        final double outerBottomX = (bottomFold.dx - flapWidth * 0.72).clamp(0.0, w);
+        final double outerBottomX =
+            (bottomFold.dx - flapWidth * 0.72).clamp(0.0, w);
         flapPath
           ..moveTo(topFold.dx, topFold.dy)
           ..lineTo(outerTopX, 0)
@@ -710,14 +731,13 @@ class _TurnablePagePainter extends CustomPainter {
       canvas.save();
       canvas.clipPath(flapPath);
 
-      // وجه خلفي للورقة مع تدرج خفيف يعطي عمق الانحناء
       final Gradient flapShade = LinearGradient(
         begin: forwardFromRight ? Alignment.centerLeft : Alignment.centerRight,
         end: forwardFromRight ? Alignment.centerRight : Alignment.centerLeft,
         colors: [
-          Colors.black.withOpacity(0.22),
-          pageBackColor.withOpacity(0.92),
-          Colors.black.withOpacity(0.10),
+          Colors.black.withValues(alpha: 0.22),
+          pageBackColor.withValues(alpha: 0.92),
+          Colors.black.withValues(alpha: 0.10),
         ],
       );
       canvas.drawRect(
@@ -725,7 +745,6 @@ class _TurnablePagePainter extends CustomPainter {
         Paint()..shader = flapShade.createShader(fullRect),
       );
 
-      // انعكاس خفيف للورقة الملتوية لإظهار حركتها
       if (frontImage != null) {
         canvas.save();
         canvas.translate(topFold.dx, 0);
@@ -733,34 +752,37 @@ class _TurnablePagePainter extends CustomPainter {
         canvas.translate(-topFold.dx, 0);
         canvas.drawImageRect(
           frontImage!,
-          Rect.fromLTWH(0, 0, frontImage!.width.toDouble(), frontImage!.height.toDouble()),
+          Rect.fromLTWH(
+            0,
+            0,
+            frontImage!.width.toDouble(),
+            frontImage!.height.toDouble(),
+          ),
           fullRect,
-          Paint()..color = Colors.white.withOpacity(0.22),
+          Paint()..color = Colors.white.withValues(alpha: 0.22),
         );
         canvas.restore();
       }
 
       canvas.restore();
 
-      // خط الطي الناعم
       canvas.drawLine(
         topFold,
         bottomFold,
         Paint()
-          ..color = Colors.black.withOpacity(0.28)
+          ..color = Colors.black.withValues(alpha: 0.28)
           ..strokeWidth = 1.4,
       );
     }
 
-    // 6. ظل التجليد الأوسط في الوضع المزدوج
     if (bookMode == MushafBookMode.doublePage) {
       final double midX = w * 0.5;
       final Rect spineRect = Rect.fromLTWH(midX - 14.0, 0, 28.0, h);
       final Gradient spineGradient = LinearGradient(
         colors: [
-          spineShadowColor.withOpacity(0.0),
+          spineShadowColor.withValues(alpha: 0.0),
           spineShadowColor,
-          spineShadowColor.withOpacity(0.0),
+          spineShadowColor.withValues(alpha: 0.0),
         ],
       );
       canvas.drawRect(
