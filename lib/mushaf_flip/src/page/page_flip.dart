@@ -212,7 +212,9 @@ class _PlaceholderRenderPage implements RenderPage {
   @override
   void finishAnimation() {}
   @override
-  dynamic calculateBoundsRect() => null;
+  BookOrientation calculateBoundsRect() => _s.width > _s.height
+      ? BookOrientation.landscape
+      : BookOrientation.portrait;
   @override
   void setShadowData(pos, angle, progress, direction) {}
   @override
@@ -222,13 +224,13 @@ class _PlaceholderRenderPage implements RenderPage {
   @override
   double getBlockHeight() => _s.height;
   @override
-  dynamic getDirection() => null;
+  FlipDirection? getDirection() => null;
   @override
   PageRect getRect() => throw StateError('RenderPage not attached');
   @override
   FlipSettings getSettings() => _s;
   @override
-  dynamic getOrientation() => null;
+  BookOrientation? getOrientation() => null;
   @override
   void setPageRect(pageRect) {}
   @override
