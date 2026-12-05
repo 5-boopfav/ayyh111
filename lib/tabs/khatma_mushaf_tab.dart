@@ -40,7 +40,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
   static const Color _softBookmarkRedDark = Color(0xFF9E3434);
 
-  late PageFlipController _pageFlipController;
+  PageFlipController _pageFlipController = PageFlipController();
   bool _isLandscapeMode = false;
   int _controllerKeySalt = 0;
 
@@ -64,16 +64,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   @override
   void initState() {
     super.initState();
-    _pageFlipController = PageFlipController();
-    _pageFlipController.addListener(_handleControllerChanged);
     _loadState();
-  }
-
-  @override
-  void dispose() {
-    _pageFlipController.removeListener(_handleControllerChanged);
-    _pageFlipController.dispose();
-    super.dispose();
   }
 
   int _totalSheetCount({required bool landscape}) {
@@ -96,10 +87,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     return (clampedIdx * 2 + 1).clamp(1, totalPages);
   }
 
-  void _handleControllerChanged() {
-    if (!mounted) return;
+  void _syncPageFromSheetIndex(int sheetIndex) {
     final int newPage = _sheetIndexToPage(
-      _pageFlipController.currentPageIndex,
+      sheetIndex,
       landscape: _isLandscapeMode,
     );
     if (newPage == _currentPage) return;
@@ -122,10 +112,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     required bool landscape,
     required int targetPage,
   }) {
-    _pageFlipController.removeListener(_handleControllerChanged);
-    _pageFlipController.dispose();
     _pageFlipController = PageFlipController();
-    _pageFlipController.addListener(_handleControllerChanged);
     _isLandscapeMode = landscape;
     _controllerKeySalt++;
     final int targetIdx = _pageToSheetIndex(targetPage, landscape: landscape);
@@ -271,9 +258,12 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     if (_pointerDownPos != null && !_movedDuringTouch) {
       setState(() => _showBottomBar = !_showBottomBar);
       _saveState();
-    } else if (_movedDuringTouch && _showBottomBar) {
-      setState(() => _showBottomBar = false);
-      _saveState();
+    } else if (_movedDuringTouch) {
+      if (_showBottomBar) {
+        setState(() => _showBottomBar = false);
+        _saveState();
+      }
+      _syncPageFromSheetIndex(_pageFlipController.currentPageIndex);
     }
     _pointerDownPos = null;
     _movedDuringTouch = false;
