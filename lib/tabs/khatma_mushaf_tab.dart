@@ -4,6 +4,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mushaf_flip/mushaf_flip_kit.dart';
 
+typedef MushafProgressCallback = void Function(
+  int page,
+  int completedPages,
+  int dailyWirdPages,
+  bool isCompleted,
+);
+
 class KhatmaMushafTab extends StatefulWidget {
   const KhatmaMushafTab({
     super.key,
@@ -26,7 +33,7 @@ class KhatmaMushafTab extends StatefulWidget {
   final List<String> surahNames;
   final bool soundEnabled;
   final bool vibrationEnabled;
-  final ValueChanged<int>? onProgressChanged;
+  final MushafProgressCallback? onProgressChanged;
 
   @override
   State<KhatmaMushafTab> createState() => _KhatmaMushafTabState();
@@ -67,6 +74,18 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     }
   }
 
+  void _emitProgress(int page) {
+    final completedPages = (page + 1).clamp(0, widget.totalPages);
+    final isCompleted =
+        completedPages >= _dailyWirdPages || completedPages >= widget.totalPages;
+    widget.onProgressChanged?.call(
+      page,
+      completedPages,
+      _dailyWirdPages,
+      isCompleted,
+    );
+  }
+
   Future<void> _loadSavedState() async {
     final prefs = await SharedPreferences.getInstance();
     final savedPage = (prefs.getInt(_prefCurrentPageKey) ?? 0)
@@ -84,7 +103,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     });
     await _flipController.jumpToPage(savedPage);
     if (!mounted) return;
-    widget.onProgressChanged?.call(savedPage);
+    _emitProgress(savedPage);
   }
 
   Future<void> _saveCurrentPage(int page) async {
@@ -122,6 +141,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       _dailyWirdPages = (_dailyWirdPages + delta).clamp(1, 100);
     });
     await prefs.setInt(_prefDailyWirdKey, _dailyWirdPages);
+    _emitProgress(_currentPage);
   }
 
   Color get _paperColor {
@@ -332,7 +352,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     });
                     _triggerFlipFeedback();
                     _saveCurrentPage(page);
-                    widget.onProgressChanged?.call(page);
+                    _emitProgress(page);
                   },
                   pageBuilder: (context, index) {
                     if (!isLandscape) {
