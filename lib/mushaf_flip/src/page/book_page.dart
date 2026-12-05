@@ -1,12 +1,9 @@
-import '../enums/page_density.dart';
-import '../enums/page_orientation.dart';
-import '../model/point.dart';
+import '../enums/turnable_enums.dart';
+import '../model/turnable_models.dart';
 import 'book_page_impl.dart';
 
 abstract class BookPage {
   int get index;
-  int? get frontCoverSideIndex => null;
-  int? get backCoverSideIndex => null;
 
   void setDensity(PageDensity density);
   void setDrawingDensity(PageDensity density);
@@ -20,15 +17,7 @@ abstract class BookPage {
 
   BookPage createDetachedCopy() => getTemporaryCopy();
 
-  static BookPage blank({
-    int index = 0,
-    PageDensity density = PageDensity.soft,
-    PageOrientation orientation = PageOrientation.right,
-  }) {
-    return BookPageImpl.blank(
-      index: index,
-      density: density,
-      orientation: orientation,
-    );
+  static BookPage blank([int index = 0]) {
+    return BookPageImpl.blank(index);
   }
 }
