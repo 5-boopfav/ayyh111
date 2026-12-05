@@ -1,9 +1,6 @@
 import 'dart:async';
 import '../collection/page_collection_impl.dart';
-import '../enums/flip_corner.dart';
-import '../enums/flip_direction.dart';
-import '../enums/flipping_state.dart';
-import '../enums/page_flip_event.dart';
+import '../enums/turnable_enums.dart';
 import '../event/event_object.dart';
 import '../flip/flip_process.dart';
 import '../flip/flip_settings.dart';
