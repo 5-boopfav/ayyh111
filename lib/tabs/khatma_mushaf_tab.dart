@@ -374,7 +374,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         builder: (context, constraints) {
           final double width = constraints.maxWidth;
           final double height = constraints.maxHeight;
-          final double readerTop = 0.0;
+          const double readerTop = 0.0;
           final double readerHeight = math.max(120.0, height);
 
           return Listener(
