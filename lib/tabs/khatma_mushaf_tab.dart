@@ -353,8 +353,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final Orientation orientation = MediaQuery.of(context).orientation;
     final bool isLandscape = orientation == Orientation.landscape;
     final bool isPortrait = !isLandscape;
-    final double statusBarTop =
-        isPortrait ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0) : 0.0;
+    final double topInset = isPortrait ? 4.0 : 0.0;
 
     if (isLandscape != _isLandscapeMode) {
       _resetFlipController(
@@ -375,8 +374,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         builder: (context, constraints) {
           final double width = constraints.maxWidth;
           final double height = constraints.maxHeight;
-          final double readerTop = isPortrait ? statusBarTop : 0.0;
-          final double readerHeight = math.max(120.0, height - readerTop);
+          final double readerTop = 0.0;
+          final double readerHeight = math.max(120.0, height);
 
           return Listener(
             behavior: HitTestBehavior.translucent,
@@ -434,7 +433,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                     onTap: _toggleBookmark,
                   ),
                 Positioned(
-                  top: statusBarTop + 2,
+                  top: topInset,
                   left: bookmarkBesideJuzLeft,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
