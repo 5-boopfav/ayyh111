@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:turnable_page/turnable_page.dart';
 
 import '../data/app_data.dart';
 import '../main.dart';
@@ -40,9 +39,8 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
   static const Color _softBookmarkRedDark = Color(0xFF9E3434);
 
-  late PageFlipController _flipController;
-  int _lastSyncedPageIndex = 0;
-  int _turnableResetCounter = 0;
+  PageController _pageController = PageController(initialPage: 0);
+  bool _isLandscapeMode = false;
   bool _isProgrammaticJump = false;
 
   int _currentPage = 1;
@@ -65,8 +63,37 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   @override
   void initState() {
     super.initState();
-    _flipController = PageFlipController();
     _loadState();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  int _pageToControllerIndex(int page, {required bool landscape}) {
+    final int clamped = page.clamp(1, totalPages);
+    if (!landscape) return clamped - 1;
+    return ((clamped - 1) ~/ 2);
+  }
+
+  int _controllerIndexToPage(int index, {required bool landscape}) {
+    if (!landscape) return (index + 1).clamp(1, totalPages);
+    return (index * 2 + 1).clamp(1, totalPages);
+  }
+
+  int _totalControllerPages({required bool landscape}) {
+    if (!landscape) return totalPages;
+    return (totalPages / 2).ceil();
+  }
+
+  void _rebuildControllerForOrientation(bool landscape, int targetPage) {
+    final int initialIdx =
+        _pageToControllerIndex(targetPage, landscape: landscape);
+    _pageController.dispose();
+    _pageController = PageController(initialPage: initialIdx);
+    _isLandscapeMode = landscape;
   }
 
   Future<void> _loadState() async {
@@ -93,54 +120,32 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       _showBottomBar = prefs.getBool('show_bottom_bar') ?? false;
       _lastWirdDate = today;
       _wirdReadToday = savedWird;
-      _lastSyncedPageIndex = (loadedPage - 1).clamp(0, totalPages - 1);
+      _rebuildControllerForOrientation(_isLandscapeMode, loadedPage);
     });
     _notifyParent();
-    _syncTurnableToPage(loadedPage, animate: false);
   }
 
-  void _syncTurnableToPage(int page, {required bool animate}) {
-    final int targetIndex = (page - 1).clamp(0, totalPages - 1);
-    final int previousIndex = _lastSyncedPageIndex;
-    if (targetIndex == previousIndex && _turnableResetCounter > 0) return;
+  void _syncControllerToPage(int page, {required bool animate}) {
+    final int targetIdx =
+        _pageToControllerIndex(page, landscape: _isLandscapeMode);
+    if (!_pageController.hasClients) return;
 
-    final int delta = targetIndex - previousIndex;
-    _lastSyncedPageIndex = targetIndex;
-
-    if (animate && delta == 1) {
+    if (animate) {
       _isProgrammaticJump = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        try {
-          _flipController.nextPage();
-        } catch (_) {
-          // يتجنب أي استدعاء مبكر قبل ارتباط المتحكم بالواجهة
-        } finally {
-          _isProgrammaticJump = false;
-        }
+      _pageController
+          .animateToPage(
+            targetIdx,
+            duration: const Duration(milliseconds: 340),
+            curve: Curves.easeInOutCubic,
+          )
+          .whenComplete(() {
+        _isProgrammaticJump = false;
       });
-      return;
-    }
-
-    if (animate && delta == -1) {
+    } else {
       _isProgrammaticJump = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        try {
-          _flipController.previousPage();
-        } catch (_) {
-          // يتجنب أي استدعاء مبكر قبل ارتباط المتحكم بالواجهة
-        } finally {
-          _isProgrammaticJump = false;
-        }
-      });
-      return;
+      _pageController.jumpToPage(targetIdx);
+      _isProgrammaticJump = false;
     }
-
-    setState(() {
-      _flipController = PageFlipController();
-      _turnableResetCounter++;
-    });
   }
 
   void _notifyParent() {
@@ -193,13 +198,10 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     }
   }
 
-  void _handleTurnablePageChanged(int leftIndex, int rightIndex) {
+  void _handlePageIndexChanged(int index) {
     if (_isProgrammaticJump) return;
-    final int activeIndex = rightIndex >= 0
-        ? rightIndex
-        : (leftIndex >= 0 ? leftIndex : _lastSyncedPageIndex);
-    _lastSyncedPageIndex = activeIndex.clamp(0, totalPages - 1);
-    final int newPage = (_lastSyncedPageIndex + 1).clamp(1, totalPages);
+    final int newPage =
+        _controllerIndexToPage(index, landscape: _isLandscapeMode);
     if (newPage == _currentPage) return;
 
     final bool movedForward = newPage > _currentPage;
@@ -220,7 +222,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final int clamped = page.clamp(1, totalPages);
     setState(() => _currentPage = clamped);
     _saveState();
-    _syncTurnableToPage(clamped, animate: animate);
+    _syncControllerToPage(clamped, animate: animate);
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
   }
 
@@ -295,25 +297,12 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   Widget _buildSingleSheet(
     int pageNumber,
     PageThemePalette palette,
-    BoxConstraints pageConstraints,
-    double containerWidth,
-    double containerHeight,
-    bool isPortrait,
+    double width,
+    double height,
   ) {
-    final double w = isPortrait
-        ? containerWidth
-        : (pageConstraints.maxWidth.isFinite && pageConstraints.maxWidth > 0
-            ? pageConstraints.maxWidth
-            : containerWidth * 0.5);
-    final double h = isPortrait
-        ? containerHeight
-        : (pageConstraints.maxHeight.isFinite && pageConstraints.maxHeight > 0
-            ? pageConstraints.maxHeight
-            : containerHeight);
-
     return SizedBox(
-      width: w,
-      height: h,
+      width: width,
+      height: height,
       child: MushafSingleSheet(
         pageNumber: pageNumber,
         surahName: _surahForPage(pageNumber).name,
@@ -324,6 +313,34 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         wirdGoal: _dailyWirdGoalPages,
         pageAspectRatio: _mushafPageAspectRatio,
       ),
+    );
+  }
+
+  Widget _buildSpreadForIndex(
+    int index,
+    PageThemePalette palette,
+    double width,
+    double height,
+    bool isLandscape,
+  ) {
+    if (!isLandscape) {
+      final int pageNumber = (index + 1).clamp(1, totalPages);
+      return _buildSingleSheet(pageNumber, palette, width, height);
+    }
+
+    final int rightPage = (index * 2 + 1).clamp(1, totalPages);
+    final int leftPage = index * 2 + 2;
+    final double halfWidth = width * 0.5;
+
+    return Row(
+      textDirection: TextDirection.rtl,
+      children: [
+        _buildSingleSheet(rightPage, palette, halfWidth, height),
+        if (leftPage <= totalPages)
+          _buildSingleSheet(leftPage, palette, halfWidth, height)
+        else
+          Container(width: halfWidth, height: height, color: palette.paper),
+      ],
     );
   }
 
@@ -340,6 +357,10 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     final double statusBarTop =
         isPortrait ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0) : 0.0;
 
+    if (isLandscape != _isLandscapeMode) {
+      _rebuildControllerForOrientation(isLandscape, _currentPage);
+    }
+
     final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
     final bool hasSecondaryOnCurrent = _secondaryBookmarkPage == _currentPage;
 
@@ -352,51 +373,25 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         builder: (context, constraints) {
           final double width = constraints.maxWidth;
           final double height = constraints.maxHeight;
-          final double turnableTop = isPortrait ? statusBarTop : 0.0;
-          final double turnableHeight =
-              math.max(120.0, height - turnableTop);
+          final double readerTop = isPortrait ? statusBarTop : 0.0;
+          final double readerHeight = math.max(120.0, height - readerTop);
 
-          final double? sheetAspectRatio =
-              (width > 0 && turnableHeight > 0)
-                  ? (isPortrait
-                      ? (width / turnableHeight)
-                      : _mushafPageAspectRatio)
-                  : null;
-
-          final Widget turnableCore = SizedBox(
+          final Widget readerCore = SizedBox(
             width: width,
-            height: turnableHeight,
-            child: TurnablePage(
-              key: ValueKey(
-                  'turnable_${_turnableResetCounter}_${isLandscape ? 'land' : 'port'}'),
-              pageCount: totalPages,
-              controller: _flipController,
-              textDirection: TextDirection.rtl,
-              pageViewMode:
-                  isLandscape ? PageViewMode.double : PageViewMode.single,
-              aspectRatio: sheetAspectRatio,
-              onPageChanged: _handleTurnablePageChanged,
-              settings: FlipSettings(
-                flippingTime: 360,
-                swipeDistance: 40.0,
-                cornerTriggerAreaSize: 0.25,
-                drawShadow: true,
-                showCenterShadow: true,
-                enableEasing: true,
-                enableInertia: true,
+            height: readerHeight,
+            child: PageView.builder(
+              key: ValueKey('mushaf_pv_${isLandscape ? 'land' : 'port'}'),
+              controller: _pageController,
+              reverse: false,
+              itemCount: _totalControllerPages(landscape: isLandscape),
+              onPageChanged: _handlePageIndexChanged,
+              itemBuilder: (context, index) => _buildSpreadForIndex(
+                index,
+                palette,
+                width,
+                readerHeight,
+                isLandscape,
               ),
-              builder: (context, pageIndex, pageConstraints) {
-                final int pageNumber =
-                    (pageIndex + 1).clamp(1, totalPages);
-                return _buildSingleSheet(
-                  pageNumber,
-                  palette,
-                  pageConstraints,
-                  width,
-                  turnableHeight,
-                  isPortrait,
-                );
-              },
             ),
           );
 
@@ -413,17 +408,15 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
               fit: StackFit.expand,
               children: [
                 Positioned(
-                  top: turnableTop,
+                  top: readerTop,
                   left: 0,
                   right: 0,
-                  height: turnableHeight,
-                  child: Expanded(
-                    child: turnableCore,
-                  ),
+                  height: readerHeight,
+                  child: readerCore,
                 ),
                 if (hasBookmarkOnCurrent)
                   _RedBookmarkCordOverlay(
-                    pageHeight: turnableHeight,
+                    pageHeight: readerHeight,
                     dropRatio: _ribbonDropRatio,
                     onDropRatioChanged: (newRatio) {
                       setState(() => _ribbonDropRatio = newRatio);
