@@ -62,16 +62,10 @@ class RenderTurnableBook extends RenderBox implements RenderPage {
   }
 
   @override
-  dynamic calculateBoundsRect() {
+  BookOrientation calculateBoundsRect() {
     final w = size.width > 0 ? size.width : _settings.width;
     final h = size.height > 0 ? size.height : _settings.height;
-    return PageRect(
-      left: 0,
-      top: 0,
-      width: w,
-      height: h,
-      pageWidth: w,
-    );
+    return w > h ? BookOrientation.landscape : BookOrientation.portrait;
   }
 
   @override
@@ -106,7 +100,7 @@ class RenderTurnableBook extends RenderBox implements RenderPage {
   FlipSettings getSettings() => _settings;
 
   @override
-  BookOrientation? getOrientation() => null;
+  BookOrientation? getOrientation() => calculateBoundsRect();
 
   @override
   void setPageRect(pageRect) {}
