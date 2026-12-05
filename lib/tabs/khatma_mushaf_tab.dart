@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:turnable_page/turnable_page.dart';
 
 import '../data/app_data.dart';
 import '../main.dart';
@@ -31,8 +32,7 @@ class KhatmaMushafTab extends StatefulWidget {
   State<KhatmaMushafTab> createState() => _KhatmaMushafTabState();
 }
 
-class _KhatmaMushafTabState extends State<KhatmaMushafTab>
-    with SingleTickerProviderStateMixin {
+class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const int totalPages = 604;
   static const double _mushafPageAspectRatio = 0.68;
 
@@ -40,12 +40,9 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
   static const Color _softBookmarkRedDark = Color(0xFF9E3434);
 
-  late final AnimationController _turnAnimController;
-  int _animFromIndex = 0;
-  int _animToIndex = 0;
-  double _dragProgress = 0.0; // -1.0 إلى +1.0 أثناء السحب المباشر
-  bool _isDraggingSheet = false;
+  TurnablePageController _turnController = TurnablePageController();
   bool _isLandscapeMode = false;
+  int _controllerKeySalt = 0;
 
   int _currentPage = 1;
   int? _bookmarkedPage;
@@ -67,40 +64,58 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
   @override
   void initState() {
     super.initState();
-    _turnAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 520),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          final int finishedIndex = _animToIndex;
-          _turnAnimController.value = 0.0;
-          _animFromIndex = finishedIndex;
-          _commitIndexChange(finishedIndex, countWird: true);
-        }
-      });
     _loadState();
   }
 
   @override
   void dispose() {
-    _turnAnimController.dispose();
+    _turnController.dispose();
     super.dispose();
-  }
-
-  int _pageToSheetIndex(int page, {required bool landscape}) {
-    final int clamped = page.clamp(1, totalPages);
-    if (!landscape) return clamped - 1;
-    return ((clamped - 1) ~/ 2);
-  }
-
-  int _sheetIndexToPage(int index, {required bool landscape}) {
-    if (!landscape) return (index + 1).clamp(1, totalPages);
-    return (index * 2 + 1).clamp(1, totalPages);
   }
 
   int _totalSheetCount({required bool landscape}) {
     if (!landscape) return totalPages;
     return (totalPages / 2).ceil();
+  }
+
+  /// يحوّل رقم الصفحة (1..604) إلى فهرس في TurnablePage بحيث يكون التقدم لليمين (RTL)
+  int _pageToTurnableIndex(int page, {required bool landscape}) {
+    final int clamped = page.clamp(1, totalPages);
+    final int totalSheets = _totalSheetCount(landscape: landscape);
+    final int forwardIndex = !landscape
+        ? (clamped - 1)
+        : ((clamped - 1) ~/ 2).clamp(0, math.max(0, totalSheets - 1));
+    return (totalSheets - 1 - forwardIndex).clamp(0, math.max(0, totalSheets - 1));
+  }
+
+  /// يحوّل فهرس TurnablePage إلى رقم الصفحة الفعلي (1..604)
+  int _turnableIndexToPage(int turnableIndex, {required bool landscape}) {
+    final int totalSheets = _totalSheetCount(landscape: landscape);
+    final int clampedTurnIdx =
+        turnableIndex.clamp(0, math.max(0, totalSheets - 1));
+    final int forwardIndex = totalSheets - 1 - clampedTurnIdx;
+    if (!landscape) {
+      return (forwardIndex + 1).clamp(1, totalPages);
+    }
+    return (forwardIndex * 2 + 1).clamp(1, totalPages);
+  }
+
+  void _resetTurnableController({
+    required bool landscape,
+    required int targetPage,
+  }) {
+    _turnController.dispose();
+    _turnController = TurnablePageController();
+    _isLandscapeMode = landscape;
+    _controllerKeySalt++;
+    final int targetIdx =
+        _pageToTurnableIndex(targetPage, landscape: landscape);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        _turnController.jumpTo(targetIdx);
+      } catch (_) {}
+    });
   }
 
   Future<void> _loadState() async {
@@ -127,74 +142,38 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
       _showBottomBar = prefs.getBool('show_bottom_bar') ?? false;
       _lastWirdDate = today;
       _wirdReadToday = savedWird;
-      final int idx =
-          _pageToSheetIndex(loadedPage, landscape: _isLandscapeMode);
-      _animFromIndex = idx;
-      _animToIndex = idx;
+      _resetTurnableController(
+        landscape: _isLandscapeMode,
+        targetPage: loadedPage,
+      );
     });
     _notifyParent();
   }
 
-  void _commitIndexChange(int newIndex, {required bool countWird}) {
-    final int maxIdx = _totalSheetCount(landscape: _isLandscapeMode) - 1;
-    final int clampedIdx = newIndex.clamp(0, math.max(0, maxIdx));
-    final int newPage =
-        _sheetIndexToPage(clampedIdx, landscape: _isLandscapeMode);
-    if (newPage == _currentPage) return;
-
-    final bool movedForward = newPage > _currentPage;
-    setState(() {
-      if (countWird && movedForward) {
-        _advanceWirdOnce();
-      }
-      _currentPage = newPage;
-      _animFromIndex = clampedIdx;
-      _animToIndex = clampedIdx;
-    });
-    _saveState();
-    SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
-    if (widget.vibrationEnabled) {
-      HapticFeedback.lightImpact();
-    }
-  }
-
-  void _animateToSheetIndex(int targetIndex) {
-    final int maxIdx = _totalSheetCount(landscape: _isLandscapeMode) - 1;
-    final int clampedTarget = targetIndex.clamp(0, math.max(0, maxIdx));
-    final int currentIdx =
-        _pageToSheetIndex(_currentPage, landscape: _isLandscapeMode);
-    if (clampedTarget == currentIdx) return;
-
-    _turnAnimController.stop();
-    setState(() {
-      _animFromIndex = currentIdx;
-      _animToIndex = clampedTarget;
-      _dragProgress = 0.0;
-      _isDraggingSheet = false;
-    });
-    _turnAnimController.forward(from: 0.0);
-  }
-
   void _jumpToPage(int page, {bool animate = false}) {
     final int clamped = page.clamp(1, totalPages);
-    if (animate) {
-      final int targetIdx =
-          _pageToSheetIndex(clamped, landscape: _isLandscapeMode);
-      _animateToSheetIndex(targetIdx);
-      return;
+    final int targetIdx =
+        _pageToTurnableIndex(clamped, landscape: _isLandscapeMode);
+    setState(() => _currentPage = clamped);
+    _saveState();
+
+    try {
+      if (animate) {
+        _turnController.animateTo(
+          targetIdx,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeInOutCubic,
+        );
+      } else {
+        _turnController.jumpTo(targetIdx);
+      }
+    } catch (_) {
+      _resetTurnableController(
+        landscape: _isLandscapeMode,
+        targetPage: clamped,
+      );
     }
 
-    _turnAnimController.stop();
-    _turnAnimController.value = 0.0;
-    final int idx = _pageToSheetIndex(clamped, landscape: _isLandscapeMode);
-    setState(() {
-      _currentPage = clamped;
-      _animFromIndex = idx;
-      _animToIndex = idx;
-      _dragProgress = 0.0;
-      _isDraggingSheet = false;
-    });
-    _saveState();
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
   }
 
@@ -248,6 +227,25 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     }
   }
 
+  void _handleTurnedIndexChanged(int turnableIndex) {
+    final int newPage =
+        _turnableIndexToPage(turnableIndex, landscape: _isLandscapeMode);
+    if (newPage == _currentPage) return;
+
+    final bool movedForward = newPage > _currentPage;
+    setState(() {
+      if (movedForward) {
+        _advanceWirdOnce();
+      }
+      _currentPage = newPage;
+    });
+    _saveState();
+    SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
+    if (widget.vibrationEnabled) {
+      HapticFeedback.lightImpact();
+    }
+  }
+
   void _toggleBookmark() {
     setState(() {
       _bookmarkedPage = _bookmarkedPage == _currentPage ? null : _currentPage;
@@ -290,66 +288,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     }
     _pointerDownPos = null;
     _movedDuringTouch = false;
-  }
-
-  void _onHorizontalDragStart(DragStartDetails details) {
-    if (_turnAnimController.isAnimating) {
-      _turnAnimController.stop();
-      _turnAnimController.value = 0.0;
-    }
-    setState(() {
-      _isDraggingSheet = true;
-      _dragProgress = 0.0;
-    });
-  }
-
-  void _onHorizontalDragUpdate(DragUpdateDetails details, double width) {
-    if (!_isDraggingSheet || width <= 1.0) return;
-    final int currentIdx =
-        _pageToSheetIndex(_currentPage, landscape: _isLandscapeMode);
-    final int maxIdx = _totalSheetCount(landscape: _isLandscapeMode) - 1;
-
-    double deltaNorm = details.primaryDelta! / (width * 0.72);
-    double next = (_dragProgress + deltaNorm).clamp(-1.0, 1.0);
-
-    // منع السحب خارج الحدود المتاحة
-    if (currentIdx <= 0 && next > 0) next = next * 0.15;
-    if (currentIdx >= maxIdx && next < 0) next = next * 0.15;
-
-    setState(() {
-      _dragProgress = next;
-    });
-  }
-
-  void _onHorizontalDragEnd(DragEndDetails details) {
-    if (!_isDraggingSheet) return;
-    final int currentIdx =
-        _pageToSheetIndex(_currentPage, landscape: _isLandscapeMode);
-    final int maxIdx = _totalSheetCount(landscape: _isLandscapeMode) - 1;
-    final double velocity = details.primaryVelocity ?? 0.0;
-
-    final bool goNext =
-        (_dragProgress < -0.26 || velocity < -450) && currentIdx < maxIdx;
-    final bool goPrev =
-        (_dragProgress > 0.26 || velocity > 450) && currentIdx > 0;
-
-    setState(() {
-      _isDraggingSheet = false;
-    });
-
-    if (goNext) {
-      _animFromIndex = currentIdx;
-      _animToIndex = currentIdx + 1;
-      _turnAnimController.forward(from: (1.0 - _dragProgress.abs()).clamp(0.0, 0.85));
-      _dragProgress = 0.0;
-    } else if (goPrev) {
-      _animFromIndex = currentIdx;
-      _animToIndex = currentIdx - 1;
-      _turnAnimController.forward(from: (1.0 - _dragProgress.abs()).clamp(0.0, 0.85));
-      _dragProgress = 0.0;
-    } else {
-      setState(() => _dragProgress = 0.0);
-    }
   }
 
   SurahInfo _surahForPage(int page) {
@@ -398,20 +336,25 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
     );
   }
 
-  Widget _buildSpreadForIndex(
-    int index,
+  Widget _buildSpreadForTurnableIndex(
+    int turnableIndex,
     PageThemePalette palette,
     double width,
     double height,
     bool isLandscape,
   ) {
+    final int totalSheets = _totalSheetCount(landscape: isLandscape);
+    final int clampedTurnIdx =
+        turnableIndex.clamp(0, math.max(0, totalSheets - 1));
+    final int forwardIndex = totalSheets - 1 - clampedTurnIdx;
+
     if (!isLandscape) {
-      final int pageNumber = (index + 1).clamp(1, totalPages);
+      final int pageNumber = (forwardIndex + 1).clamp(1, totalPages);
       return _buildSingleSheet(pageNumber, palette, width, height);
     }
 
-    final int rightPage = (index * 2 + 1).clamp(1, totalPages);
-    final int leftPage = index * 2 + 2;
+    final int rightPage = (forwardIndex * 2 + 1).clamp(1, totalPages);
+    final int leftPage = forwardIndex * 2 + 2;
     final double halfWidth = width * 0.5;
 
     return Row(
@@ -423,124 +366,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
         else
           Container(width: halfWidth, height: height, color: palette.paper),
       ],
-    );
-  }
-
-  /// يحسب معامل التقليب بين 0.0 (بداية) و 1.0 (اكتمال) وقيمة الاتجاه (-1 يسار، +1 يمين)
-  ({double progress, double sign, int targetIndex}) _currentTurnState(
-    int baseIndex,
-    int maxIndex,
-  ) {
-    if (_isDraggingSheet) {
-      final double mag = _dragProgress.abs().clamp(0.0, 1.0);
-      final double sign = _dragProgress < 0 ? -1.0 : 1.0;
-      final int target = _dragProgress < 0
-          ? (baseIndex + 1).clamp(0, maxIndex)
-          : (baseIndex - 1).clamp(0, maxIndex);
-      return (progress: mag, sign: sign, targetIndex: target);
-    }
-
-    if (_turnAnimController.isAnimating || _turnAnimController.value > 0.0) {
-      final double curved =
-          Curves.easeInOutCubic.transform(_turnAnimController.value);
-      final double sign = _animToIndex >= _animFromIndex ? -1.0 : 1.0;
-      return (progress: curved, sign: sign, targetIndex: _animToIndex);
-    }
-
-    return (progress: 0.0, sign: 0.0, targetIndex: baseIndex);
-  }
-
-  Widget _buildGrabfoldReader(
-    PageThemePalette palette,
-    double width,
-    double height,
-    bool isLandscape,
-  ) {
-    final int maxIdx = math.max(0, _totalSheetCount(landscape: isLandscape) - 1);
-    final int currentIdx =
-        _pageToSheetIndex(_currentPage, landscape: isLandscape).clamp(0, maxIdx);
-
-    return AnimatedBuilder(
-      animation: _turnAnimController,
-      builder: (context, _) {
-        final turn = _currentTurnState(currentIdx, maxIdx);
-        final double p = turn.progress;
-        final int nextIdx = turn.targetIndex;
-
-        final Widget underSheet = _buildSpreadForIndex(
-          nextIdx,
-          palette,
-          width,
-          height,
-          isLandscape,
-        );
-
-        final Widget topSheet = _buildSpreadForIndex(
-          currentIdx,
-          palette,
-          width,
-          height,
-          isLandscape,
-        );
-
-        // تأثير طيّ وانحناء وظلال شبيه بـ Grabfold يملأ كامل المساحة
-        final double foldAngle = p * 0.42 * turn.sign;
-        final double horizontalShift = p * width * 0.86 * turn.sign;
-        final double scaleFactor = 1.0 - (p * 0.07);
-        final double archCurve = math.sin(p * math.pi) * 14.0;
-
-        final Matrix4 transform = Matrix4.identity()
-          ..setEntry(3, 2, 0.0012)
-          ..translate(horizontalShift, -archCurve * 0.25, 0.0)
-          ..rotateY(foldAngle)
-          ..scale(scaleFactor, scaleFactor, 1.0);
-
-        final Alignment pivot =
-            turn.sign <= 0 ? Alignment.centerRight : Alignment.centerLeft;
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            underSheet,
-            if (p > 0.001)
-              IgnorePointer(
-                child: Container(
-                  color: Colors.black.withValues(alpha: (0.24 * (1.0 - p)).clamp(0.0, 0.35)),
-                ),
-              ),
-            Transform(
-              alignment: pivot,
-              transform: transform,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  topSheet,
-                  if (p > 0.001)
-                    IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: turn.sign <= 0
-                                ? Alignment.centerLeft
-                                : Alignment.centerRight,
-                            end: turn.sign <= 0
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            colors: [
-                              Colors.black.withValues(alpha: (0.28 * p).clamp(0.0, 0.35)),
-                              Colors.white.withValues(alpha: (0.14 * math.sin(p * math.pi)).clamp(0.0, 0.2)),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 
@@ -558,13 +383,10 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
         isPortrait ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0) : 0.0;
 
     if (isLandscape != _isLandscapeMode) {
-      _isLandscapeMode = isLandscape;
-      final int idx =
-          _pageToSheetIndex(_currentPage, landscape: _isLandscapeMode);
-      _animFromIndex = idx;
-      _animToIndex = idx;
-      _dragProgress = 0.0;
-      _isDraggingSheet = false;
+      _resetTurnableController(
+        landscape: isLandscape,
+        targetPage: _currentPage,
+      );
     }
 
     final bool hasBookmarkOnCurrent = _bookmarkedPage == _currentPage;
@@ -599,17 +421,22 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab>
                   left: 0,
                   right: 0,
                   height: readerHeight,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragStart: _onHorizontalDragStart,
-                    onHorizontalDragUpdate: (d) =>
-                        _onHorizontalDragUpdate(d, width),
-                    onHorizontalDragEnd: _onHorizontalDragEnd,
-                    child: _buildGrabfoldReader(
-                      palette,
-                      width,
-                      readerHeight,
-                      isLandscape,
+                  child: SizedBox(
+                    width: width,
+                    height: readerHeight,
+                    child: TurnablePage.builder(
+                      key: ValueKey(
+                          'turnable_${isLandscape ? 'land' : 'port'}_$_controllerKeySalt'),
+                      controller: _turnController,
+                      itemCount: _totalSheetCount(landscape: isLandscape),
+                      onPageChanged: _handleTurnedIndexChanged,
+                      builder: (context, index) => _buildSpreadForTurnableIndex(
+                        index,
+                        palette,
+                        width,
+                        readerHeight,
+                        isLandscape,
+                      ),
                     ),
                   ),
                 ),
