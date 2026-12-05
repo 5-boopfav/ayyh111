@@ -40,7 +40,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   static const Color _softBookmarkRedLight = Color(0xFFD96B6B);
   static const Color _softBookmarkRedDark = Color(0xFF9E3434);
 
-  TurnablePageController _turnController = TurnablePageController();
+  late PageFlipController _pageFlipController;
   bool _isLandscapeMode = false;
   int _controllerKeySalt = 0;
 
@@ -64,12 +64,15 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   @override
   void initState() {
     super.initState();
+    _pageFlipController = PageFlipController();
+    _pageFlipController.addListener(_handleControllerChanged);
     _loadState();
   }
 
   @override
   void dispose() {
-    _turnController.dispose();
+    _pageFlipController.removeListener(_handleControllerChanged);
+    _pageFlipController.dispose();
     super.dispose();
   }
 
@@ -78,44 +81,60 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     return (totalPages / 2).ceil();
   }
 
-  /// يحوّل رقم الصفحة (1..604) إلى فهرس في TurnablePage بحيث يكون التقدم لليمين (RTL)
-  int _pageToTurnableIndex(int page, {required bool landscape}) {
+  int _pageToSheetIndex(int page, {required bool landscape}) {
     final int clamped = page.clamp(1, totalPages);
-    final int totalSheets = _totalSheetCount(landscape: landscape);
-    final int forwardIndex = !landscape
-        ? (clamped - 1)
-        : ((clamped - 1) ~/ 2).clamp(0, math.max(0, totalSheets - 1));
-    return (totalSheets - 1 - forwardIndex).clamp(0, math.max(0, totalSheets - 1));
+    if (!landscape) return clamped - 1;
+    return ((clamped - 1) ~/ 2);
   }
 
-  /// يحوّل فهرس TurnablePage إلى رقم الصفحة الفعلي (1..604)
-  int _turnableIndexToPage(int turnableIndex, {required bool landscape}) {
+  int _sheetIndexToPage(int sheetIndex, {required bool landscape}) {
     final int totalSheets = _totalSheetCount(landscape: landscape);
-    final int clampedTurnIdx =
-        turnableIndex.clamp(0, math.max(0, totalSheets - 1));
-    final int forwardIndex = totalSheets - 1 - clampedTurnIdx;
+    final int clampedIdx = sheetIndex.clamp(0, math.max(0, totalSheets - 1));
     if (!landscape) {
-      return (forwardIndex + 1).clamp(1, totalPages);
+      return (clampedIdx + 1).clamp(1, totalPages);
     }
-    return (forwardIndex * 2 + 1).clamp(1, totalPages);
+    return (clampedIdx * 2 + 1).clamp(1, totalPages);
   }
 
-  void _resetTurnableController({
+  void _handleControllerChanged() {
+    if (!mounted) return;
+    final int newPage = _sheetIndexToPage(
+      _pageFlipController.currentPageIndex,
+      landscape: _isLandscapeMode,
+    );
+    if (newPage == _currentPage) return;
+
+    final bool movedForward = newPage > _currentPage;
+    setState(() {
+      if (movedForward) {
+        _advanceWirdOnce();
+      }
+      _currentPage = newPage;
+    });
+    _saveState();
+    SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
+    if (widget.vibrationEnabled) {
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  void _resetFlipController({
     required bool landscape,
     required int targetPage,
   }) {
-    _turnController.dispose();
-    _turnController = TurnablePageController();
+    _pageFlipController.removeListener(_handleControllerChanged);
+    _pageFlipController.dispose();
+    _pageFlipController = PageFlipController();
+    _pageFlipController.addListener(_handleControllerChanged);
     _isLandscapeMode = landscape;
     _controllerKeySalt++;
-    final int targetIdx =
-        _pageToTurnableIndex(targetPage, landscape: landscape);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        _turnController.jumpTo(targetIdx);
-      } catch (_) {}
-    });
+    final int targetIdx = _pageToSheetIndex(targetPage, landscape: landscape);
+    if (targetIdx > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _pageFlipController.jumpToPage(targetIdx);
+      });
+    }
   }
 
   Future<void> _loadState() async {
@@ -142,7 +161,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
       _showBottomBar = prefs.getBool('show_bottom_bar') ?? false;
       _lastWirdDate = today;
       _wirdReadToday = savedWird;
-      _resetTurnableController(
+      _resetFlipController(
         landscape: _isLandscapeMode,
         targetPage: loadedPage,
       );
@@ -153,25 +172,14 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
   void _jumpToPage(int page, {bool animate = false}) {
     final int clamped = page.clamp(1, totalPages);
     final int targetIdx =
-        _pageToTurnableIndex(clamped, landscape: _isLandscapeMode);
+        _pageToSheetIndex(clamped, landscape: _isLandscapeMode);
     setState(() => _currentPage = clamped);
     _saveState();
 
-    try {
-      if (animate) {
-        _turnController.animateTo(
-          targetIdx,
-          duration: const Duration(milliseconds: 420),
-          curve: Curves.easeInOutCubic,
-        );
-      } else {
-        _turnController.jumpTo(targetIdx);
-      }
-    } catch (_) {
-      _resetTurnableController(
-        landscape: _isLandscapeMode,
-        targetPage: clamped,
-      );
+    if (animate) {
+      _pageFlipController.animateToPage(targetIdx);
+    } else {
+      _pageFlipController.jumpToPage(targetIdx);
     }
 
     SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
@@ -224,25 +232,6 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     }
     if (_wirdReadToday < _dailyWirdGoalPages) {
       _wirdReadToday++;
-    }
-  }
-
-  void _handleTurnedIndexChanged(int turnableIndex) {
-    final int newPage =
-        _turnableIndexToPage(turnableIndex, landscape: _isLandscapeMode);
-    if (newPage == _currentPage) return;
-
-    final bool movedForward = newPage > _currentPage;
-    setState(() {
-      if (movedForward) {
-        _advanceWirdOnce();
-      }
-      _currentPage = newPage;
-    });
-    _saveState();
-    SubtleAudioEffects.playPageTurn(enabled: widget.soundEnabled);
-    if (widget.vibrationEnabled) {
-      HapticFeedback.lightImpact();
     }
   }
 
@@ -336,25 +325,20 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
     );
   }
 
-  Widget _buildSpreadForTurnableIndex(
-    int turnableIndex,
+  Widget _buildSpreadForIndex(
+    int index,
     PageThemePalette palette,
     double width,
     double height,
     bool isLandscape,
   ) {
-    final int totalSheets = _totalSheetCount(landscape: isLandscape);
-    final int clampedTurnIdx =
-        turnableIndex.clamp(0, math.max(0, totalSheets - 1));
-    final int forwardIndex = totalSheets - 1 - clampedTurnIdx;
-
     if (!isLandscape) {
-      final int pageNumber = (forwardIndex + 1).clamp(1, totalPages);
+      final int pageNumber = (index + 1).clamp(1, totalPages);
       return _buildSingleSheet(pageNumber, palette, width, height);
     }
 
-    final int rightPage = (forwardIndex * 2 + 1).clamp(1, totalPages);
-    final int leftPage = forwardIndex * 2 + 2;
+    final int rightPage = (index * 2 + 1).clamp(1, totalPages);
+    final int leftPage = index * 2 + 2;
     final double halfWidth = width * 0.5;
 
     return Row(
@@ -383,7 +367,7 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
         isPortrait ? MediaQuery.of(context).padding.top.clamp(18.0, 40.0) : 0.0;
 
     if (isLandscape != _isLandscapeMode) {
-      _resetTurnableController(
+      _resetFlipController(
         landscape: isLandscape,
         targetPage: _currentPage,
       );
@@ -424,17 +408,26 @@ class _KhatmaMushafTabState extends State<KhatmaMushafTab> {
                   child: SizedBox(
                     width: width,
                     height: readerHeight,
-                    child: TurnablePage.builder(
+                    child: TurnablePage(
                       key: ValueKey(
                           'turnable_${isLandscape ? 'land' : 'port'}_$_controllerKeySalt'),
-                      controller: _turnController,
-                      itemCount: _totalSheetCount(landscape: isLandscape),
-                      onPageChanged: _handleTurnedIndexChanged,
-                      builder: (context, index) => _buildSpreadForTurnableIndex(
+                      controller: _pageFlipController,
+                      pageCount: _totalSheetCount(landscape: isLandscape),
+                      textDirection: TextDirection.rtl,
+                      pageViewMode: isLandscape
+                          ? PageViewMode.double
+                          : PageViewMode.single,
+                      paperBoundaryDecoration: PaperBoundaryDecoration.none,
+                      builder: (context, index, sheetConstraints) =>
+                          _buildSpreadForIndex(
                         index,
                         palette,
-                        width,
-                        readerHeight,
+                        sheetConstraints.maxWidth > 0
+                            ? sheetConstraints.maxWidth
+                            : width,
+                        sheetConstraints.maxHeight > 0
+                            ? sheetConstraints.maxHeight
+                            : readerHeight,
                         isLandscape,
                       ),
                     ),
